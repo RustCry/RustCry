@@ -1,0 +1,30 @@
+# Rust
+/target/
+
+# Local environment and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local data and tool output
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.pcap
+*.pcapng
+*.cap
+/scans/
+/output/
+
+# Documents
+*.pdf
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
