@@ -3,7 +3,7 @@
 
 use super::{Data, Effect, Question};
 use crate::console::{
-    draw::{Theme, paragraph, scrolled},
+    draw::{Theme, paragraph, scrolled, wrap},
     settings::Lang,
     worker::{Job, Tools},
 };
@@ -260,7 +260,7 @@ impl CoveragePage {
                         report
                             .findings
                             .iter()
-                            .filter(|f| f.finding.module == m.name)
+                            .filter(|f| f.finding.module == m.name && f.id == f.cause)
                             .filter(|f| f.rejected.is_none() && !f.stale)
                             .count()
                             .to_string()
@@ -283,10 +283,14 @@ impl CoveragePage {
                     .style(style),
                 );
             } else {
-                lines.push(
-                    Line::from(vec![mark, state_word, Span::styled(label, theme.title())])
-                        .style(style),
-                );
+                // The label goes on under itself when it does not fit.
+                let room = width.saturating_sub(15).max(8);
+                let mut parts = wrap(&label, room).into_iter();
+                let first_part = Span::styled(parts.next().unwrap_or_default(), theme.title());
+                lines.push(Line::from(vec![mark, state_word, first_part]).style(style));
+                lines.extend(parts.map(|p| {
+                    Line::styled(format!("{}{p}", " ".repeat(15)), theme.title()).style(style)
+                }));
                 let under = [name, when, found]
                     .into_iter()
                     .filter(|part| !part.is_empty())

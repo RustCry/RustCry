@@ -223,7 +223,9 @@ fn tabs(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
                 theme.title().patch(theme.colours.block()),
             )
         } else {
-            (format!(" {name} "), theme.dim())
+            // On a narrow screen only the tab in front keeps both margins.
+            let after = if gap == 0 { "" } else { " " };
+            (format!(" {name}{after}"), theme.dim())
         };
         let wide = text.chars().count();
         under.push(if front {
@@ -333,7 +335,7 @@ fn state_line(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
     let hint = app.hint();
     let keys = match hint {
         Some((_, text)) => text.clone(),
-        None if app.settings.hints => footer(app, theme, area.width < 70),
+        None if app.settings.hints => fitting(footer(app, theme, area.width < 70), area.width),
         None => String::new(),
     };
     let style = match hint {
@@ -366,6 +368,17 @@ fn state_line(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
     spans.extend(busy.map(|b| Span::styled(b, theme.colours.blue())));
     frame.render_widget(Paragraph::new(Line::from(spans)), left);
     frame.render_widget(Paragraph::new(keys).style(style), right);
+}
+
+/// The keys that fit, whole: the last ones go first, and `?` lists them all.
+fn fitting(mut keys: String, width: u16) -> String {
+    while keys.chars().count() >= usize::from(width) {
+        let Some(at) = keys.rfind(" · ") else {
+            break;
+        };
+        keys.truncate(at);
+    }
+    keys
 }
 
 /// The folder with the home directory as `~`, keeping its end when it is long.

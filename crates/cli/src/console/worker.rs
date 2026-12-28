@@ -1,5 +1,6 @@
 //! The engine work, on its own thread, so that the screen never freezes.
 
+use super::words;
 use super::{pages::coverage::ago_in, settings::Lang};
 use rustcry_agent::Step;
 use rustcry_core::{path::RelPath, text::sanitize_short};
@@ -478,11 +479,18 @@ fn run(
             } else {
                 Outcome {
                     offer: Some(name),
-                    ..said(crate::modules::text(&vec![module]))
+                    ..said(offered(&module, lang))
                 }
             }
         }
-        Job::Install(name) => said(crate::modules::text(&vec![engine.install(&name, || ())?])),
+        Job::Install(name) => {
+            let module = engine.install(&name, || ())?;
+            let name = rustcry_core::text::sanitize(&module.name);
+            said(match lang {
+                Lang::En => format!("{name} is installed. /check runs it."),
+                Lang::Pt => format!("{name} está instalado. /check já o usa."),
+            })
+        }
         Job::Doctor => said(crate::doctor::text(&engine.doctor())),
         // The conversation thread serves this one.
         Job::Ask(_) => Outcome::default(),
@@ -521,6 +529,30 @@ fn run(
             }
         }
     })
+}
+
+/// What is said of a tool before the person decides to download it.
+fn offered(module: &ModuleInfo, lang: Lang) -> String {
+    use rustcry_core::text::sanitize;
+    let label = match lang {
+        Lang::En => module.label.as_str(),
+        Lang::Pt => words::portuguese(&module.label).unwrap_or(&module.label),
+    };
+    let mut text = format!("{}: {}.", sanitize(&module.name), sanitize(label));
+    if let Some(p) = &module.passport {
+        let from = sanitize(&p.downloads_from.join(", "));
+        let (version, license) = (sanitize(&p.tool_version), sanitize(&p.license));
+        let publisher = sanitize(&p.publisher);
+        text.push_str(&match lang {
+            Lang::En => format!(
+                "\nVersion {version}, {license}, {publisher}\nDownloads from {from}; no network while it runs."
+            ),
+            Lang::Pt => format!(
+                "\nVersão {version}, {license}, {publisher}\nDescarrega de {from}; a correr não tem rede."
+            ),
+        });
+    }
+    text
 }
 
 /// Runs one job and sends back what happens, ending with [`Message::Done`].
