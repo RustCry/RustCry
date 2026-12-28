@@ -529,7 +529,7 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                 &mut lines,
                 theme.t(
                     "Nothing is downloaded now. Each tool is downloaded when you install it, in the Coverage tab (key i).",
-                    "Nada é descarregado agora. Cada ferramenta é descarregada quando a instalares, na aba Cobertura (tecla i).",
+                    "Nada é descarregado agora. Cada ferramenta é descarregada quando a instalares, no separador Cobertura (tecla i).",
                 ),
                 theme.dim(),
             );
@@ -541,9 +541,9 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                 format!(
                     "{} · {} {} · {} {}",
                     settings.ai_program,
-                    theme.t("model", "modelo"),
+                    theme.t("model:", "modelo:"),
                     or_of_account(&settings.ai_model, theme),
-                    theme.t("effort", "esforço"),
+                    theme.t("effort:", "esforço:"),
                     or_of_account(&settings.ai_effort, theme),
                 )
             };
