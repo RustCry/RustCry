@@ -886,3 +886,18 @@ fn a_question_written_while_the_ai_works_waits_and_is_not_sent_after_a_stop() {
     assert!(!matches!(app.next(), Action::Start(Job::Ask(_), _)));
     assert_eq!(app.session.editor.text(), "and in the other file");
 }
+
+/// What the AI suspects or judges is kept while it works, with no check run.
+#[test]
+fn the_pages_are_read_again_after_the_ai_answers() {
+    let mut app = full(Lang::En);
+    keys(&mut app, "is there a flaw here");
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    app.receive(Message::Done(Box::new(Outcome {
+        answer: Some("Yes.".into()),
+        ..Outcome::default()
+    })));
+    assert!(matches!(app.next(), Action::Start(Job::Findings, _)));
+}

@@ -256,17 +256,17 @@ impl App {
         // What was shown while it was written gives way to the answer.
         self.session.live.clear();
         self.session.writing.clear();
-        // It may have kept a note, or had the project checked.
+        // It may have kept a note, a suspicion or what it makes of a finding,
+        // or had the project checked. What is being read may be from before.
         self.data.notebook = None;
+        (self.data.report, self.data.unchecked) = (None, false);
+        (self.data.detail, self.data.status) = (None, None);
+        if let Some(read) = &mut self.aside {
+            read.stale = true;
+        }
         if busy.checked {
-            // What is being read may be from before the check.
-            if let Some(read) = &mut self.aside {
-                read.stale = true;
-            }
-            (self.data.report, self.data.unchecked) = (None, false);
             (self.data.map, self.data.tools) = (None, None);
-            (self.data.detail, self.data.impact) = (None, None);
-            self.data.status = None;
+            self.data.impact = None;
             self.failed.clear();
         }
         // Nothing more is sent after a stop or a failure: the line goes back

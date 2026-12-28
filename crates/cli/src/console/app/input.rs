@@ -243,7 +243,7 @@ impl App {
                     )
                 };
                 let question = format!("{ask} {id} ({place}). {what}");
-                self.session.say(Tone::Typed, &question);
+                self.session.say(Tone::Typed, &self.numbered(&question));
                 return self.question(question);
             }
             Effect::WhoUses(_) if self.occupied() => self.say_busy(),
