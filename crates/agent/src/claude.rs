@@ -12,7 +12,7 @@
 //! and when it does anything else.
 
 use crate::{
-    Cancel, Language, Piece, Provider, ProviderError, Question, Tools,
+    Cancel, Language, Piece, Provider, ProviderError, Question, Tools, Usage,
     mcp::{self, Channel, SERVER},
     process::{
         self, MOST_TOOL_CALLS, Received, SAID_CHARS, SILENCE, TICK, failure, find, inside,
@@ -94,6 +94,8 @@ pub struct Claude {
     silence: Duration,
     asked: Option<String>,
     model: Option<String>,
+    effort: Option<String>,
+    used: Option<Usage>,
     link: Option<Link>,
     /// Set when the program tried something it may not: no more is asked.
     ended: Option<ProviderError>,
@@ -140,6 +142,8 @@ impl Claude {
             silence: SILENCE,
             asked: None,
             model: None,
+            effort: None,
+            used: None,
             link: None,
             ended: None,
         })
@@ -215,6 +219,9 @@ impl Claude {
             ));
         if let Some(model) = &self.asked {
             command.args(["--model", model]);
+        }
+        if let Some(effort) = &self.effort {
+            command.args(["--effort", effort]);
         }
         command.envs(TOLD).envs(environment);
         let mut child = process::spawn(&mut command, "claude")?;
@@ -294,6 +301,16 @@ impl Provider for Claude {
             .unwrap_or_else(|| "default".to_owned())
     }
 
+    fn prefer(&mut self, model: Option<String>, effort: Option<String>) {
+        // The variable of the person who started the program comes first.
+        self.asked = self.asked.take().or(model);
+        self.effort = effort;
+    }
+
+    fn usage(&self) -> Option<Usage> {
+        self.used
+    }
+
     fn remembers(&self) -> bool {
         self.link.is_some()
     }
@@ -319,7 +336,15 @@ impl Provider for Claude {
         let Some(link) = &mut self.link else {
             return Err(ProviderError::Unavailable("it is not running".to_owned()));
         };
-        let ended = link.turn(question, tools, cancel, silence, &mut self.model);
+        self.used = None;
+        let ended = link.turn(
+            question,
+            tools,
+            cancel,
+            silence,
+            &mut self.model,
+            &mut self.used,
+        );
         if let Err(error) = &ended {
             // A refusal ends the answer, not the conversation.
             if !matches!(error, ProviderError::Refused(_)) {
@@ -451,6 +476,7 @@ impl Link {
         cancel: &Cancel,
         silence: Duration,
         model: &mut Option<String>,
+        used: &mut Option<Usage>,
     ) -> Result<String, ProviderError> {
         if cancel.is_cancelled() {
             return Err(ProviderError::Cancelled);
@@ -465,6 +491,8 @@ impl Link {
         let mut waiting = Vec::new();
         let mut ready = false;
         let mut calls = 0;
+        // What the window holds is what the last message was sent and wrote.
+        let mut held = 0;
         let mut since = Instant::now();
         loop {
             if cancel.is_cancelled() {
@@ -532,12 +560,18 @@ impl Link {
                                 ));
                             }
                             if kind == "assistant" {
+                                if let Some(usage) = said.pointer("/message/usage") {
+                                    held = input(usage) + count(usage, "output_tokens");
+                                }
                                 self.watch(&said, model.as_deref())?;
                             } else {
                                 self.stream(&said, model.as_deref(), tools)?;
                             }
                         }
-                        Some("result") => return result(&said),
+                        Some("result") => {
+                            *used = usage(&said, held);
+                            return result(&said);
+                        }
                         Some("control_request") => {
                             return Err(ProviderError::Unsafe(
                                 "claude asked for something that is not one of its tools"
@@ -643,6 +677,35 @@ impl Link {
             _ => Ok(()),
         }
     }
+}
+
+fn count(usage: &Value, key: &str) -> u64 {
+    usage.get(key).and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// Everything sent: what the company had kept from before is counted apart.
+fn input(usage: &Value) -> u64 {
+    count(usage, "input_tokens")
+        + count(usage, "cache_read_input_tokens")
+        + count(usage, "cache_creation_input_tokens")
+}
+
+fn usage(result: &Value, held: u64) -> Option<Usage> {
+    let all = result.get("usage")?;
+    let window = result
+        .get("modelUsage")
+        .and_then(Value::as_object)
+        .and_then(|models| {
+            models
+                .values()
+                .filter_map(|model| model.get("contextWindow").and_then(Value::as_u64))
+                .max()
+        });
+    Some(Usage {
+        input: input(all),
+        output: count(all, "output_tokens"),
+        context: window.filter(|_| held > 0).map(|window| (held, window)),
+    })
 }
 
 /// The answer, or why there is none.

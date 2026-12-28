@@ -696,3 +696,22 @@ fn a_program_that_is_not_there_is_said_so() {
     .unwrap_err();
     assert!(matches!(error, ProviderError::Unavailable(_)), "{error}");
 }
+
+#[test]
+fn the_chosen_model_and_effort_are_asked_for_and_what_was_used_is_kept() {
+    let used = r#"
+say '{"method":"thread/tokenUsage/updated","params":{"threadId":"t1","turnId":"u1","tokenUsage":{"modelContextWindow":200000,"last":{"totalTokens":50000},"total":{"inputTokens":40000,"outputTokens":900}}}}'
+"#;
+    let fake = Fake::new(CLOSED, CALLS_BRIEF, &format!("{used}{ANSWERS}"));
+    let mut codex = fake.codex();
+    codex.prefer(Some("made-up-1".into()), Some("high".into()));
+    ask(&mut codex, &mut Used::default(), &Cancel::default()).unwrap();
+
+    let received = fake.received();
+    let params = |method: &str| &received.iter().find(|m| m["method"] == method).unwrap()["params"];
+    assert_eq!(params("thread/start")["model"], "made-up-1");
+    assert_eq!(params("turn/start")["effort"], "high");
+    let usage = codex.usage().unwrap();
+    assert_eq!((usage.input, usage.output), (40_000, 900));
+    assert_eq!(usage.context, Some((50_000, 200_000)));
+}

@@ -522,3 +522,34 @@ fn a_cancel_ends_the_program() {
     assert!(!fake.running());
     stopper.join().unwrap();
 }
+
+#[test]
+fn the_chosen_model_and_effort_are_asked_for_and_what_was_used_is_kept() {
+    let answer = json!({"type": "assistant", "message": {"model": "made-up-1",
+        "content": [{"type": "text", "text": "Vi."}],
+        "usage": {"input_tokens": 100, "cache_read_input_tokens": 900, "output_tokens": 20}}});
+    let end = json!({"type": "result", "subtype": "success", "is_error": false, "result": "Vi.",
+        "usage": {"input_tokens": 200, "cache_read_input_tokens": 1800, "output_tokens": 40},
+        "modelUsage": {"made-up-1": {"contextWindow": 200_000}}});
+    let fake = Fake::new(&[closed(), answer, end]);
+    let mut claude = fake.claude();
+    claude.prefer(Some("made-up-1".into()), Some("high".into()));
+    let bridge = fake.bridge(Vec::new());
+    let specs = tools();
+    let question = Question {
+        instructions: INSTRUCTIONS,
+        tools: &specs,
+        text: "?",
+    };
+    claude
+        .ask(&question, &mut Used::default(), &Cancel::default())
+        .unwrap();
+    bridge.join().unwrap();
+
+    let args = fs::read_to_string(fake.file("args")).unwrap();
+    assert!(args.contains("--model\nmade-up-1\n"), "{args}");
+    assert!(args.contains("--effort\nhigh\n"), "{args}");
+    let usage = claude.usage().unwrap();
+    assert_eq!((usage.input, usage.output), (2000, 40));
+    assert_eq!(usage.context, Some((1020, 200_000)));
+}

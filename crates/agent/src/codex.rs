@@ -7,7 +7,7 @@
 //! it asks for anything else or when it does anything else.
 
 use crate::{
-    Cancel, Piece, Provider, ProviderError, Question, ToolResult, Tools,
+    Cancel, Piece, Provider, ProviderError, Question, ToolResult, Tools, Usage,
     process::{
         self, MOST_TOOL_CALLS, Received, SAID_CHARS, SILENCE, TICK, failure, find, inside,
         outside_of, read_lines, room,
@@ -82,6 +82,9 @@ pub struct Codex {
     language: Language,
     silence: Duration,
     model: Option<String>,
+    /// What the person chose.
+    wanted: (Option<String>, Option<String>),
+    used: Option<Usage>,
     link: Option<Link>,
     /// Set when the program tried something it may not: no more is asked.
     ended: Option<ProviderError>,
@@ -123,6 +126,8 @@ impl Codex {
             language,
             silence: SILENCE,
             model: None,
+            wanted: (None, None),
+            used: None,
             link: None,
             ended: None,
         })
@@ -168,9 +173,7 @@ impl Codex {
         let room = link.room.to_str().ok_or_else(|| {
             ProviderError::Unavailable("the data folder of RustCry has no usable name".into())
         })?;
-        let started = link.call(
-            "thread/start",
-            json!({
+        let mut asked = json!({
                 "cwd": room,
                 "approvalPolicy": "never",
                 "sandbox": "read-only",
@@ -181,10 +184,13 @@ impl Codex {
                 "baseInstructions": question.instructions,
                 "developerInstructions": self.language.instructions(),
                 "allowProviderModelFallback": false,
-            }),
-            cancel,
-            limit,
-        )?;
+        });
+        if let Some(model) = &self.wanted.0 {
+            asked
+                .as_object_mut()
+                .map(|a| a.insert("model".into(), json!(model)));
+        }
+        let started = link.call("thread/start", asked, cancel, limit)?;
         link.thread = isolated(&started)?.to_owned();
         let model = started.get("model").and_then(Value::as_str);
         Ok(Opened {
@@ -212,6 +218,8 @@ impl Codex {
             room,
             thread: String::new(),
             turn: None,
+            effort: None,
+            used: None,
             requests: 0,
         };
         let (Some(stdin), Some(stdout)) = (stdin, stdout) else {
@@ -264,6 +272,14 @@ impl Provider for Codex {
         self.model.clone().unwrap_or_else(|| "default".to_owned())
     }
 
+    fn prefer(&mut self, model: Option<String>, effort: Option<String>) {
+        self.wanted = (model, effort);
+    }
+
+    fn usage(&self) -> Option<Usage> {
+        self.used
+    }
+
     fn remembers(&self) -> bool {
         self.link.is_some()
     }
@@ -288,11 +304,15 @@ impl Provider for Codex {
     ) -> Result<String, ProviderError> {
         self.connect(question, cancel)?;
         let silence = self.silence;
+        self.used = None;
         let Some(link) = &mut self.link else {
             return Err(ProviderError::Unavailable("it is not running".to_owned()));
         };
+        link.effort.clone_from(&self.wanted.1);
+        link.used = None;
         match link.turn(question, tools, cancel, silence) {
             Ok(ended) => {
+                self.used = link.used;
                 link.turn = None;
                 // Nothing more can be asked of this one.
                 if matches!(
@@ -319,6 +339,9 @@ struct Link {
     thread: String,
     /// The question being answered.
     turn: Option<String>,
+    /// The effort the person chose, and what the last answer used.
+    effort: Option<String>,
+    used: Option<Usage>,
     requests: u64,
 }
 
@@ -429,13 +452,16 @@ impl Link {
         if cancel.is_cancelled() {
             return Err(ProviderError::Cancelled);
         }
-        let started = self.request(
-            "turn/start",
-            json!({
-                "threadId": self.thread,
-                "input": [{"type": "text", "text": question.text}],
-            }),
-        );
+        let mut asked = json!({
+            "threadId": self.thread,
+            "input": [{"type": "text", "text": question.text}],
+        });
+        if let Some(effort) = &self.effort {
+            asked
+                .as_object_mut()
+                .map(|a| a.insert("effort".into(), json!(effort)));
+        }
+        let started = self.request("turn/start", asked);
         let mut answer = Vec::new();
         let mut last = None;
         let mut failure = None;
@@ -541,6 +567,9 @@ impl Link {
                         {
                             failure = about.get("error").cloned();
                         }
+                        "thread/tokenUsage/updated" if ours => {
+                            self.used = about.get("tokenUsage").map(usage);
+                        }
                         "turn/completed" if ours => {
                             let turn = about.get("turn").unwrap_or(&Value::Null);
                             for item in turn
@@ -589,6 +618,15 @@ impl Link {
                 _ => {}
             }
         }
+    }
+}
+
+fn usage(told: &Value) -> Usage {
+    let count = |at: &str| told.pointer(at).and_then(Value::as_u64);
+    Usage {
+        input: count("/total/inputTokens").unwrap_or(0),
+        output: count("/total/outputTokens").unwrap_or(0),
+        context: count("/last/totalTokens").zip(count("/modelContextWindow")),
     }
 }
 

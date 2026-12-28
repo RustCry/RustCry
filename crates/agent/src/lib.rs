@@ -282,6 +282,13 @@ pub trait Provider: Send {
     fn name(&self) -> String;
     /// The model it answers with.
     fn model(&self) -> String;
+    /// The model and the effort the person chose, for what is asked from now
+    /// on. `None` leaves what the account uses.
+    fn prefer(&mut self, _model: Option<String>, _effort: Option<String>) {}
+    /// What the last answer used, when the program says.
+    fn usage(&self) -> Option<Usage> {
+        None
+    }
     /// Whether it still holds what was said before. When it does not, the
     /// person is to be told before the next question.
     fn remembers(&self) -> bool {
@@ -302,6 +309,17 @@ pub trait Provider: Send {
         tools: &mut dyn Tools,
         cancel: &Cancel,
     ) -> Result<String, ProviderError>;
+}
+
+/// Tokens of the last answer, as the program of the AI counts them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Usage {
+    /// Sent, including what the company had kept from before.
+    pub input: u64,
+    /// What it wrote.
+    pub output: u64,
+    /// How much of the window of the conversation is taken, and its size.
+    pub context: Option<(u64, u64)>,
 }
 
 /// Why there is no answer from the AI.
