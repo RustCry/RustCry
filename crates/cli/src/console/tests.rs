@@ -221,7 +221,7 @@ fn a_menu_on_a_short_screen_follows_the_choice() {
 }
 
 #[test]
-fn esc_closes_then_empties_then_stops() {
+fn esc_closes_the_menu_then_stops_then_empties() {
     let mut app = app();
     let Action::Start(Job::Check(None), stop) = line(&mut app, "/check") else {
         panic!("no job");
@@ -229,14 +229,14 @@ fn esc_closes_then_empties_then_stops() {
     text(&mut app, "/ma");
     press(&mut app, KeyCode::Esc);
     assert!(app.session.menu().is_empty());
-    press(&mut app, KeyCode::Esc);
-    assert!(screen(&mut app, 100, 20).contains("Esc again empties"));
-    assert_eq!(app.session.editor.text(), "/ma");
-    press(&mut app, KeyCode::Esc);
-    assert_eq!(app.session.editor.text(), "");
     assert!(!stop.load(Ordering::SeqCst));
     press(&mut app, KeyCode::Esc);
     assert!(stop.load(Ordering::SeqCst));
+    assert_eq!(app.session.editor.text(), "/ma");
+    press(&mut app, KeyCode::Esc);
+    assert!(screen(&mut app, 100, 20).contains("Esc again empties"));
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.session.editor.text(), "");
     // What was emptied can be had again.
     press(&mut app, KeyCode::Up);
     assert_eq!(app.session.editor.text(), "/ma");
@@ -251,7 +251,8 @@ fn a_line_sent_during_a_job_stays_in_the_box() {
     assert!(matches!(line(&mut app, "/doctor"), Action::Nothing));
     assert_eq!(app.session.editor.text(), "/doctor");
     assert!(screen(&mut app, 60, 20).contains("your line is kept"));
-    // Two presses of Esc empty it, as the console says; then bring it back.
+    // The first Esc stops the work, two more empty the box; then bring it back.
+    press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Esc);
     assert_eq!(app.session.editor.text(), "");

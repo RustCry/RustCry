@@ -780,14 +780,19 @@ impl App {
     fn escape(&mut self, armed: Option<Armed>) -> Action {
         if !self.session.menu().is_empty() {
             self.session.menu_closed = true;
+        } else if self
+            .busy
+            .as_ref()
+            .is_some_and(|b| !b.quiet && !b.stop.load(Ordering::SeqCst))
+        {
+            // Work comes first: what was typed meanwhile is kept.
+            return self.stop();
         } else if !self.session.editor.is_empty() {
             if armed != Some(Armed::Empty) {
                 let text = self.t("Esc again empties the box.", "Esc outra vez limpa a caixa.");
                 return self.arm(Armed::Empty, text.to_owned());
             }
             self.session.discard();
-        } else if self.busy.as_ref().is_some_and(|b| !b.quiet) {
-            return self.stop();
         } else {
             self.session.scroll = 0;
         }

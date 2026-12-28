@@ -782,3 +782,16 @@ fn a_suspicion_of_the_ai_goes_back_to_the_ai_and_not_to_a_tool() {
     assert_eq!(app.tab, Tab::Session);
     assert!(app.ask.is_some());
 }
+
+#[test]
+fn esc_stops_the_work_before_it_touches_what_is_being_typed() {
+    let mut app = full(Lang::En);
+    keys(&mut app, "/check");
+    let Action::Start(Job::Check(None), stop) = press(&mut app, KeyCode::Enter) else {
+        panic!("no job");
+    };
+    keys(&mut app, "a next question");
+    press(&mut app, KeyCode::Esc);
+    assert!(stop.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(app.session.editor.text(), "a next question");
+}
