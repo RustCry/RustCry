@@ -39,10 +39,6 @@ impl App {
                 | Command::Clear
                 | Command::Quit
                 | Command::Settings
-                | Command::Setup
-                | Command::Account
-                | Command::Model(_)
-                | Command::Effort(_)
                 | Command::Findings
                 | Command::Map
                 | Command::Tools
@@ -82,23 +78,42 @@ impl App {
         match command {
             Command::Help => self.overlay = Some(Overlay::Help { scroll: 0 }),
             Command::Settings => self.overlay = Some(Overlay::Settings { picked: 0 }),
-            Command::Setup => return self.set_up(false, SetupStep::Language),
-            Command::Account => {
-                let action = self.set_up(false, SetupStep::Ai);
-                return match action {
-                    Action::Nothing => self.look(false),
-                    action => action,
-                };
+            Command::Setup => self.set_up(false, SetupStep::Language),
+            Command::Account => self.set_up(false, SetupStep::Ai),
+            Command::Model(_) | Command::Effort(_) if self.settings.ai_program.is_empty() => {
+                let text = self.t(
+                    "No AI is chosen. /account chooses one.",
+                    "Não há IA escolhida. Escolhe uma com /account.",
+                );
+                self.session.say(Tone::Warning, text);
             }
             Command::Model(None) | Command::Effort(None) => {
-                return self.set_up(false, SetupStep::Model);
+                self.set_up(false, SetupStep::Model);
             }
             Command::Model(Some(model)) => {
-                self.settings.ai_model = model;
+                // `default` goes back to that of the account.
+                self.settings.ai_model = if model == "default" {
+                    String::new()
+                } else {
+                    model
+                };
                 self.said_choice();
             }
             Command::Effort(Some(effort)) => {
-                self.settings.ai_effort = effort;
+                const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+                if effort == "default" {
+                    self.settings.ai_effort.clear();
+                } else if EFFORTS.contains(&effort.as_str()) {
+                    self.settings.ai_effort = effort;
+                } else {
+                    let text = format!(
+                        "{} {}, default",
+                        self.t("The efforts are:", "Os esforços são:"),
+                        EFFORTS.join(", ")
+                    );
+                    self.session.say(Tone::Warning, &text);
+                    return Action::Nothing;
+                }
                 self.said_choice();
             }
             Command::Clear => {

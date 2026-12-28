@@ -239,6 +239,7 @@ impl Codex {
             turn: None,
             effort: None,
             used: None,
+            before: (0, 0),
             requests: 0,
         };
         let (Some(stdin), Some(stdout)) = (stdin, stdout) else {
@@ -331,7 +332,15 @@ impl Provider for Codex {
         link.used = None;
         match link.turn(question, tools, cancel, silence) {
             Ok(ended) => {
-                self.used = link.used;
+                let before = link.before;
+                if let Some(used) = link.used {
+                    link.before = (used.input, used.output);
+                }
+                self.used = link.used.map(|used| Usage {
+                    input: used.input.saturating_sub(before.0),
+                    output: used.output.saturating_sub(before.1),
+                    ..used
+                });
                 link.turn = None;
                 // Nothing more can be asked of this one.
                 if matches!(
@@ -382,6 +391,8 @@ struct Link {
     /// The effort the person chose, and what the last answer used.
     effort: Option<String>,
     used: Option<Usage>,
+    /// What the conversation had read and written before this answer.
+    before: (u64, u64),
     requests: u64,
 }
 

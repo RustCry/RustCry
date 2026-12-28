@@ -199,6 +199,12 @@ impl Settings {
         }
     }
 
+    /// Takes back every yes given for a folder; whether there was one.
+    pub fn forget_sending(&mut self, folder: &Path) -> bool {
+        let folder = folder.to_string_lossy();
+        self.sending.remove(folder.as_ref()).is_some()
+    }
+
     /// Another program has other models and efforts.
     pub fn choose_program(&mut self, program: &str) {
         if self.ai_program != program {

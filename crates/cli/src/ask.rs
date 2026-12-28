@@ -164,6 +164,17 @@ pub fn run(
                 .map(|a| a.program.to_owned())
         })
         .ok_or_else(|| refused("no AI is chosen: run rustcry and choose one, or pass --account"))?;
+    // What runs is what the variable names, so the yes has to be for that.
+    let variable = rustcry_agent::adapter(&program).variable;
+    let program = match std::env::var(variable).ok().filter(|v| !v.is_empty()) {
+        Some(named) if args.account.as_ref().is_some_and(|a| *a != named) => {
+            return Err(refused(&format!(
+                "nothing was sent: {variable} names another program than --account"
+            )));
+        }
+        Some(named) => named,
+        None => program,
+    };
     let folder = path.canonicalize().unwrap_or_else(|_| path.to_owned());
     if !args.allow_send && !chosen.may_send(&folder, &program) {
         let (name, company) = console::who(&program);

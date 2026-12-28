@@ -43,16 +43,17 @@ pub struct Setup {
     pub found: Option<Found>,
     /// Opened before the first use: it cannot be passed over.
     pub first: bool,
+    /// Still to be looked at: whether the rooms too. Taken when nothing else
+    /// runs.
+    pub wanted: Option<bool>,
+    /// What was chosen when the screens were opened, to go back to.
+    before: Settings,
 }
 
 /// What a key asks of the console.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Next {
     Stay,
-    /// Look at the computer: the rooms too when the screen is about them.
-    Look {
-        rooms: bool,
-    },
     /// Everything was chosen.
     Finish,
     /// Closed without going on. Only when not the first time.
@@ -77,12 +78,50 @@ fn turned<T: PartialEq + Clone>(all: &[T], now: &T, forward: bool) -> Option<T> 
 impl Setup {
     pub fn new(first: bool, step: Step, settings: &Settings) -> Self {
         let row = usize::from(step == Step::Language && settings.language == Lang::Pt);
+        let wanted = match step {
+            Step::Ai | Step::Model => Some(false),
+            Step::Tools => Some(true),
+            Step::Language | Step::Summary => None,
+        };
         Self {
             step,
             row,
             found: None,
             first,
+            wanted,
+            before: settings.clone(),
         }
+    }
+
+    /// What was looked at arrived.
+    pub fn looked(&mut self, mut found: Found, settings: &Settings) {
+        // The list asked for one program is not offered for another.
+        if found.of != settings.ai_program {
+            found.models.clear();
+            found.of.clone_from(&settings.ai_program);
+            if self.step == Step::Model {
+                self.wanted = Some(false);
+                return;
+            }
+        }
+        let first_time = self.found.is_none();
+        found.rooms = found.rooms.or(self.found.as_ref().and_then(|f| f.rooms));
+        self.found = Some(found);
+        // The one in use stays picked, so that Enter keeps it.
+        if first_time && self.step == Step::Ai {
+            self.row = self.account_row(settings);
+        }
+    }
+
+    fn account_row(&self, settings: &Settings) -> usize {
+        let accounts = self.accounts();
+        if settings.ai_program.is_empty() && !self.first {
+            return accounts.len();
+        }
+        accounts
+            .iter()
+            .position(|(name, _)| *name == settings.ai_program)
+            .unwrap_or(0)
     }
 
     fn accounts(&self) -> &[(String, Option<bool>)] {
@@ -114,11 +153,7 @@ impl Setup {
         self.step = step;
         self.row = match step {
             Step::Language => usize::from(settings.language == Lang::Pt),
-            Step::Ai => self
-                .accounts()
-                .iter()
-                .position(|(name, _)| *name == settings.ai_program)
-                .unwrap_or(0),
+            Step::Ai => self.account_row(settings),
             _ => 0,
         };
         match step {
@@ -127,11 +162,12 @@ impl Setup {
                 if step == Step::Model && self.found.as_ref().is_some_and(other) {
                     self.found = None;
                 }
-                Next::Look { rooms: false }
+                self.wanted = Some(false);
             }
-            Step::Tools => Next::Look { rooms: true },
-            Step::Language | Step::Summary => Next::Stay,
+            Step::Tools => self.wanted = Some(true),
+            Step::Language | Step::Summary => self.wanted = None,
         }
+        Next::Stay
     }
 
     /// Takes a key. What is chosen goes into `settings` as it is chosen.
@@ -174,7 +210,7 @@ impl Setup {
             KeyCode::Esc => {
                 let back = match self.step {
                     Step::Language if self.first => return Next::Stay,
-                    Step::Language => return Next::Close,
+                    Step::Language => return self.close(settings),
                     Step::Ai => Step::Language,
                     Step::Model => Step::Ai,
                     Step::Tools if settings.ai_program.is_empty() => Step::Ai,
@@ -188,11 +224,19 @@ impl Setup {
         Next::Stay
     }
 
+    /// Leaves the screens opened again, with everything as it was.
+    pub fn close(&self, settings: &mut Settings) -> Next {
+        settings.clone_from(&self.before);
+        Next::Close
+    }
+
     fn change(&mut self, forward: bool, settings: &mut Settings) {
         match (self.step, self.row) {
             (Step::Language, row) => {
                 settings.language = if row == 0 { Lang::En } else { Lang::Pt };
             }
+            // With no list, what was chosen is not to be lost to an arrow.
+            (Step::Model, _) if self.models().is_empty() => {}
             (Step::Model, 0) => {
                 let mut all = vec![String::new()];
                 all.extend(self.models().iter().map(|m| m.id.clone()));
@@ -256,8 +300,8 @@ const TOOLS: [(&str, &str); 5] = [
         "Formas arriscadas de escrever código (opengrep)",
     ),
     (
-        "Addresses the program answers (noir)",
-        "Endereços a que o programa responde (noir)",
+        "Web addresses (routes) your program serves (noir)",
+        "Endereços web (rotas) que o teu programa serve (noir)",
     ),
     (
         "Which functions there are (opengrep)",
@@ -326,8 +370,8 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
             say(
                 &mut lines,
                 theme.t(
-                    "What the AI reads leaves this computer for its company, with your account. You are asked again for each project.",
-                    "O que a IA ler sai deste computador para a empresa dela, com a tua conta. Volta a ser-te perguntado em cada projeto.",
+                    "What the AI reads leaves this computer for its company, with your account. In each project, you are asked before the first question.",
+                    "O que a IA ler sai deste computador para a empresa dela, com a tua conta. Em cada projeto, peço-te autorização antes da primeira pergunta.",
                 ),
                 Style::new(),
             );
@@ -344,7 +388,10 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                     let state = match logged {
                         Some(true) => theme.t("logged in", "sessão iniciada"),
                         Some(false) => theme.t("not logged in", "sem sessão iniciada"),
-                        None => theme.t("login not known", "sessão por confirmar"),
+                        None => theme.t(
+                            "could not check the login",
+                            "não consegui verificar a sessão",
+                        ),
                     };
                     let text = format!("{program:<10} {name} ({company}) · {state}");
                     row(&mut lines, at, text);
@@ -354,6 +401,17 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                     "Sem IA: só as ferramentas, nada sai do computador",
                 );
                 row(&mut lines, setup.accounts().len(), none.to_owned());
+                if setup.accounts().iter().any(|a| a.1 == Some(false)) {
+                    lines.push(Line::raw(""));
+                    say(
+                        &mut lines,
+                        theme.t(
+                            "Without a login: run `codex login` or `claude auth login` in another terminal.",
+                            "Sem sessão: corre `codex login` ou `claude auth login` noutro terminal.",
+                        ),
+                        theme.dim(),
+                    );
+                }
                 if setup.accounts().is_empty() {
                     lines.push(Line::raw(""));
                     say(
@@ -427,8 +485,8 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                 ),
                 Some(false) => (
                     theme.t(
-                        "Podman was not found or does not work without root: the tools cannot run yet.",
-                        "O Podman não foi encontrado ou não funciona sem root: as ferramentas ainda não podem correr.",
+                        "Podman (which isolates the tools) is missing or needs administrator rights: the tools cannot run yet. /doctor says what is missing.",
+                        "O Podman (que isola as ferramentas) falta ou só funciona como administrador: as ferramentas ainda não podem correr. /doctor diz o que falta.",
                     ),
                     theme.colours.yellow(),
                 ),
@@ -458,6 +516,14 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                     theme.t("Memory for each one", "Memória para cada uma")
                 ),
             );
+            say(
+                &mut lines,
+                theme.t(
+                    "Tools you added yourself always ask first. Too little memory can make a tool fail: if unsure, leave it as it is.",
+                    "As ferramentas que acrescentaste pedem sempre autorização. Com pouca memória uma ferramenta pode falhar: na dúvida, deixa como está.",
+                ),
+                theme.dim(),
+            );
             lines.push(Line::raw(""));
             say(
                 &mut lines,
@@ -486,11 +552,11 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
             let may = if settings.ai_may_check {
                 theme.t("without asking", "sem perguntar")
             } else {
-                theme.t("after asking", "depois de perguntar")
+                theme.t("only after asking you", "só depois de te perguntar")
             };
             let tools = format!(
                 "{} {may} · {}: {}",
-                theme.t("run by the AI", "corridas pela IA"),
+                theme.t("the AI runs them", "a IA corre-as"),
                 theme.t("memory", "memória"),
                 memory_words(settings.tool_memory_mib, theme)
             );
@@ -512,10 +578,17 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
         }
     }
     lines.push(Line::raw(""));
-    let keys = theme.t(
-        "Up/Down choose · Left/Right change · Enter next · Esc back · Ctrl-C leave",
-        "Cima/baixo escolher · esquerda/direita mudar · Enter avançar · Esc voltar · Ctrl-C sair",
-    );
+    let keys = if setup.first {
+        theme.t(
+            "Up/Down choose · Left/Right change · Enter next · Esc back · Ctrl-C leave",
+            "Cima/baixo escolher · esquerda/direita mudar · Enter avançar · Esc voltar · Ctrl-C sair",
+        )
+    } else {
+        theme.t(
+            "Up/Down choose · Left/Right change · Enter next · Esc back · Ctrl-C close without changing",
+            "Cima/baixo escolher · esquerda/direita mudar · Enter avançar · Esc voltar · Ctrl-C fechar sem mudar",
+        )
+    };
     say(&mut lines, keys, theme.dim());
     let mut from = 0;
     let end = lines.len().min(focus + 4);

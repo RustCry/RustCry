@@ -13,8 +13,8 @@ impl App {
         let program = self.ai_program();
         if program.is_empty() {
             let text = self.t(
-                "No AI is chosen, so nothing was sent. /settings chooses one.",
-                "Não há IA escolhida, por isso nada saiu. Escolhe uma em /settings.",
+                "No AI is chosen, so nothing was sent. /account chooses one.",
+                "Não há IA escolhida, por isso nada saiu. Escolhe uma com /account.",
             );
             self.session.say(Tone::Warning, text);
             return Action::Nothing;
@@ -86,6 +86,11 @@ impl App {
              A IA só analisa: nenhuma ferramenta que recebe altera ficheiros ou corre comandos.",
         );
         self.session.say(Tone::Plain, text);
+        let kept = self.t(
+            "  Your yes is remembered for this folder and this AI, also after you leave. rustcry forget takes it back.",
+            "  O teu sim fica guardado para esta pasta e esta IA, mesmo depois de saíres. rustcry forget retira-o.",
+        );
+        self.session.say(Tone::Plain, kept);
         let program = self.ai_program();
         let account = format!(
             "  {} {}",
@@ -98,6 +103,10 @@ impl App {
     /// The program of the AI that will be run.
     pub(in crate::console) fn ai_program(&self) -> String {
         let chosen = &self.settings.ai_program;
+        // No AI was chosen, whatever the environment names.
+        if chosen.is_empty() {
+            return String::new();
+        }
         let variable = rustcry_agent::adapter(chosen).variable;
         std::env::var(variable)
             .ok()
@@ -234,7 +243,7 @@ impl App {
         };
         let thousands = |n: u64| format!("{}k", n.div_ceil(1000));
         line.push_str(&format!(
-            " · {} {} · {} {}",
+            " · {} {} tokens · {} {}",
             self.t("read", "leu"),
             thousands(used.input),
             self.t("wrote", "escreveu"),
@@ -242,8 +251,10 @@ impl App {
         ));
         if let Some((held, window)) = used.context.filter(|(_, window)| *window > 0) {
             let part = held.saturating_mul(100) / window;
-            let words = self.t("conversation full", "conversa cheia a");
-            line.push_str(&format!(" · {words} {part}%"));
+            line.push_str(&match self.settings.language {
+                Lang::En => format!(" · conversation {part}% full"),
+                Lang::Pt => format!(" · conversa {part}% cheia"),
+            });
         }
         line
     }

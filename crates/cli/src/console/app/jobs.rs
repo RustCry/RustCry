@@ -5,9 +5,16 @@ use super::*;
 impl App {
     /// The job that reads what the page in front is missing, if it is free.
     pub fn next(&mut self) -> Action {
-        // Nothing of a page is read while the first screens are open.
-        if matches!(self.overlay, Some(Overlay::Setup(_))) && self.queued.is_none() {
-            return Action::Nothing;
+        // The screens of the setup look at the computer and at nothing else.
+        if let Some(Overlay::Setup(setup)) = &mut self.overlay
+            && self.queued.is_none()
+        {
+            let Some(rooms) = setup.wanted.take() else {
+                return Action::Nothing;
+            };
+            let program = self.settings.ai_program.clone();
+            let what = self.t("looking", "a ver").to_owned();
+            return self.begin(what, Job::Look { program, rooms }, None);
         }
         if self.busy.is_some() {
             return self.read_aside();
@@ -167,8 +174,7 @@ impl App {
     /// What was looked at for the first screens.
     fn looked(&mut self, found: Found) {
         if let Some(Overlay::Setup(setup)) = &mut self.overlay {
-            let rooms = found.rooms.or(setup.found.as_ref().and_then(|f| f.rooms));
-            setup.found = Some(Found { rooms, ..found });
+            setup.looked(found, &self.settings);
         }
     }
 

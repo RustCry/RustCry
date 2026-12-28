@@ -1398,7 +1398,10 @@ fn a_failed_assessment_explains_the_reason_to_both_recipients() {
 fn asking_for_one_tool_looks_for_secrets_first_so_that_files_can_be_read() {
     let shop = Shop::new();
     // The images are those of this computer: the memory of the test is its own.
-    let mut person = Watching::default();
+    let mut person = Watching {
+        yes: true,
+        ..Watching::default()
+    };
 
     let sent = ask(
         &shop,

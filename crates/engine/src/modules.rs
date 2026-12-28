@@ -219,7 +219,7 @@ impl Engine {
     /// Whether the closed rooms of the tools can be made on this computer.
     #[must_use]
     pub fn rooms_ready(&self) -> bool {
-        Podman::find().is_some()
+        Podman::find().is_some_and(|podman| podman.require_rootless().is_ok())
     }
 
     /// Every module, and whether it is ready.

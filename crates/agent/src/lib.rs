@@ -113,13 +113,29 @@ pub fn logged_in(program: &str, project: &Path, data: &Path) -> Option<bool> {
     )
     .ok()?;
     let room = process::room(&data).ok()?;
-    let mut child = std::process::Command::new(found)
+    let path = process::outside_of(&path, &project);
+    let mut command = process::command(&found, &path, &room);
+    // Only what the question itself would be given, and no folder of settings
+    // inside the project.
+    for name in [
+        "HOME",
+        "CODEX_HOME",
+        "CLAUDE_CONFIG_DIR",
+        "ANTHROPIC_API_KEY",
+        "LANG",
+    ] {
+        let outside = |value: &OsString| {
+            !(name.ends_with("HOME") || name.ends_with("DIR"))
+                || (Path::new(value).is_absolute() && !process::inside(Path::new(value), &project))
+        };
+        if let Some(value) = std::env::var_os(name).filter(outside) {
+            command.env(name, value);
+        }
+    }
+    let mut child = command
         .args(adapter(program).status)
-        .current_dir(room)
-        .env("PATH", process::outside_of(&path, &project))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
         .spawn()
         .ok()?;
     let until = Instant::now() + Duration::from_secs(8);

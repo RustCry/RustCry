@@ -308,22 +308,9 @@ impl App {
     }
 
     /// Opens the first screens at `step`.
-    pub fn set_up(&mut self, first: bool, step: SetupStep) -> Action {
-        self.overlay = Some(Overlay::Setup(Box::new(Setup::new(
-            first,
-            step,
-            &self.settings,
-        ))));
-        if step == SetupStep::Model {
-            return self.look(false);
-        }
-        Action::Nothing
-    }
-
-    pub(super) fn look(&mut self, rooms: bool) -> Action {
-        let what = self.t("looking", "a ver").to_owned();
-        let program = self.settings.ai_program.clone();
-        self.run(what, Job::Look { program, rooms })
+    pub fn set_up(&mut self, first: bool, step: SetupStep) {
+        let setup = Setup::new(first, step, &self.settings);
+        self.overlay = Some(Overlay::Setup(Box::new(setup)));
     }
 
     fn setting_up(&mut self, key: KeyCode, control: bool) -> Action {
@@ -335,17 +322,13 @@ impl App {
             if first {
                 return self.leave();
             }
-            Next::Close
+            setup.close(&mut self.settings)
         } else {
             setup.key(key, &mut self.settings)
         };
         match next {
             Next::Stay => {}
-            Next::Look { rooms } => return self.look(rooms),
-            Next::Close => {
-                self.overlay = None;
-                self.keep_settings();
-            }
+            Next::Close => self.overlay = None,
             Next::Finish => {
                 self.overlay = None;
                 self.settings.setup_done = true;

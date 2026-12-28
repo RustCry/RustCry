@@ -623,3 +623,80 @@ fn the_language_already_in_use_is_the_one_picked_at_the_start() {
         assert_eq!(app.settings.language, lang);
     }
 }
+
+fn found_for(of: &str, models: &[&str]) -> super::worker::Message {
+    use super::pages::setup::Found;
+    super::worker::Message::Done(Box::new(super::worker::Outcome {
+        found: Some(Found {
+            accounts: vec![("claude".into(), Some(true)), ("codex2".into(), Some(true))],
+            models: models
+                .iter()
+                .map(|id| rustcry_agent::Model {
+                    id: (*id).to_owned(),
+                    efforts: Vec::new(),
+                })
+                .collect(),
+            of: of.to_owned(),
+            rooms: None,
+        }),
+        ..Default::default()
+    }))
+}
+
+fn set_up_with(ai: &str) -> App {
+    let settings = Settings {
+        language: Lang::En,
+        ai_program: ai.to_owned(),
+        ai_model: "mine".to_owned(),
+        setup_done: true,
+        ..Settings::default()
+    };
+    let mut app = App::new("/projects/shop".into(), settings, None);
+    app.data.unchecked = true;
+    app
+}
+
+#[test]
+fn going_through_the_choice_of_ai_again_keeps_the_one_in_use() {
+    for ai in ["codex2", ""] {
+        let mut app = set_up_with(ai);
+        line(&mut app, "/account");
+        app.receive(found_for(ai, &[]));
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.settings.ai_program, ai);
+        assert_eq!(app.settings.ai_model, "mine");
+    }
+}
+
+#[test]
+fn models_of_another_program_are_not_offered() {
+    let mut app = set_up_with("codex2");
+    line(&mut app, "/model");
+    app.receive(found_for("claude", &["not-of-codex"]));
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.settings.ai_model, "mine");
+}
+
+#[test]
+fn closing_the_screens_opened_again_changes_nothing() {
+    let mut app = set_up_with("codex2");
+    let before = app.settings.clone();
+    line(&mut app, "/setup");
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.settings.language, Lang::Pt);
+    ctrl(&mut app, 'c');
+    assert!(app.overlay.is_none());
+    assert_eq!(app.settings, before);
+}
+
+#[test]
+fn an_effort_that_does_not_exist_is_not_kept() {
+    let mut app = set_up_with("codex2");
+    line(&mut app, "/effort alto");
+    assert!(app.settings.ai_effort.is_empty());
+    line(&mut app, "/effort high");
+    assert_eq!(app.settings.ai_effort, "high");
+    line(&mut app, "/model default");
+    assert!(app.settings.ai_model.is_empty());
+}

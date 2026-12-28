@@ -62,6 +62,7 @@ struct Chosen {
     program: String,
     model: Option<String>,
     effort: Option<String>,
+    memory: u32,
 }
 
 /// The conversation now open.
@@ -112,6 +113,7 @@ impl Talks {
                     program: app.ai_program(),
                     model: set(&app.settings.ai_model),
                     effort: set(&app.settings.ai_effort),
+                    memory: app.settings.tool_memory_mib,
                 };
                 self.ask(app.conversation, &app.folder, chosen, asked);
             }
@@ -122,7 +124,9 @@ impl Talks {
                     Message::Done
                 };
                 worker::start(
-                    self.engine.clone(),
+                    self.engine
+                        .clone()
+                        .with_tool_memory(app.settings.tool_memory_mib),
                     app.folder.clone(),
                     job,
                     lang,
@@ -162,7 +166,7 @@ impl Talks {
         let live = self.live.get_or_insert_with(|| {
             let (asks, received) = mpsc::channel();
             let talk = Talk {
-                engine: self.engine.clone(),
+                engine: self.engine.clone().with_tool_memory(chosen.memory),
                 folder: folder.to_owned(),
                 chosen: chosen.clone(),
                 maker: Arc::clone(&self.maker),

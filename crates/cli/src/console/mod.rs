@@ -28,6 +28,18 @@ pub(crate) fn chosen() -> Settings {
     Settings::load(settings_file().as_deref()).0
 }
 
+/// The yes to send a folder to an AI goes with its memory.
+pub(crate) fn forget_sending(folder: &Path) -> std::io::Result<()> {
+    let Some(file) = settings_file() else {
+        return Ok(());
+    };
+    let (mut chosen, problem) = Settings::load(Some(&file));
+    if problem.is_none() && chosen.forget_sending(folder) {
+        chosen.save(&file)?;
+    }
+    Ok(())
+}
+
 /// The command that carries the tools to Claude Code: this program.
 pub(crate) fn bridge_command() -> Vec<std::ffi::OsString> {
     // Without it the AI says it cannot be used; Codex does not need it.

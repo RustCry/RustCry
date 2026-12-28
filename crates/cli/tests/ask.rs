@@ -215,3 +215,39 @@ fn nothing_is_sent_without_a_yes() {
     setup.command(&["ask", "?"]).output().unwrap();
     assert!(!program.with_extension("ran").exists());
 }
+
+#[test]
+fn a_yes_for_one_program_is_not_a_yes_for_the_one_the_environment_names() {
+    let setup = Setup::new();
+    let config = setup.home.path().join("rustcry");
+    fs::create_dir_all(&config).unwrap();
+    let project = setup.project.path().canonicalize().unwrap();
+    let kept = format!(
+        "ai_program = \"codex2\"\n[sending]\n\"{}\" = [\"codex2\"]\n",
+        project.display()
+    );
+    fs::write(config.join("config.toml"), kept).unwrap();
+    // The variable names another program than the one that was agreed to.
+    let out = setup.command(&["ask", "?"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    let out = setup
+        .command(&["ask", "?", "--account", "codex2", "--allow-send"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(3));
+}
+
+#[test]
+fn forgetting_a_project_takes_back_the_yes() {
+    let setup = Setup::new();
+    let config = setup.home.path().join("rustcry");
+    fs::create_dir_all(&config).unwrap();
+    let project = setup.project.path().canonicalize().unwrap();
+    let kept = format!("[sending]\n\"{}\" = [\"codex\"]\n", project.display());
+    fs::write(config.join("config.toml"), kept).unwrap();
+    setup.ask(&["is there a flaw?"]);
+    let out = setup.command(&["forget", "--yes"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let left = fs::read_to_string(config.join("config.toml")).unwrap();
+    assert!(!left.contains(project.to_str().unwrap()), "{left}");
+}

@@ -42,7 +42,11 @@ fn text(output: &Forgetting) -> String {
 }
 
 pub fn run(engine: &Engine, path: &Path, yes: bool, json: bool) -> Result<ExitCode, Failure> {
+    let folder = path.canonicalize().unwrap_or_else(|_| path.to_owned());
     let output = engine.forget(path, yes)?;
+    if yes && let Err(error) = crate::console::forget_sending(&folder) {
+        eprintln!("The yes to send this folder to an AI could not be removed: {error}");
+    }
     if yes {
         emit(json, "forget", output, text)?;
         return Ok(ExitCode::Ok);
