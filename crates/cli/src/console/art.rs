@@ -59,8 +59,11 @@ impl Colours {
     /// The line of a list that is picked.
     pub fn row(self) -> Style {
         match self {
-            Self::Full => Style::new().bg(Color::Rgb(48, 40, 42)),
-            Self::Basic => Style::new().bg(Color::DarkGray),
+            // Both colours: the terminal's own text may be dark.
+            Self::Full => Style::new()
+                .bg(Color::Rgb(48, 40, 42))
+                .fg(Color::Rgb(238, 232, 232)),
+            Self::Basic => Style::new().bg(Color::DarkGray).fg(Color::White),
             Self::None => Style::new(),
         }
     }
@@ -174,6 +177,14 @@ mod tests {
                 assert!(part.chars().count() <= upto, "{upto}: {part}");
                 assert!(full.starts_with(part.as_str()), "{upto}");
             }
+        }
+    }
+
+    #[test]
+    fn the_picked_line_can_be_read_on_a_light_terminal_too() {
+        for colours in [Colours::Full, Colours::Basic] {
+            let row = colours.row();
+            assert!(row.fg.is_some() && row.bg.is_some());
         }
     }
 }
