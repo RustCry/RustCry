@@ -1,0 +1,805 @@
+# Base pack: what any folder can contain. Data only; adding entries needs no code change.
+name = "base"
+version = 1
+
+[[language]]
+name = "Ada"
+extensions = ["adb", "ads"]
+
+[[language]]
+name = "Assembly"
+extensions = ["asm", "s"]
+
+[[language]]
+name = "Astro"
+extensions = ["astro"]
+
+[[language]]
+name = "Batch"
+extensions = ["bat", "cmd"]
+
+[[language]]
+name = "C"
+extensions = ["c", "h"]
+
+[[language]]
+name = "C#"
+extensions = ["cs"]
+
+[[language]]
+name = "C++"
+extensions = ["cpp", "cc", "cxx", "hpp", "hh", "hxx"]
+
+[[language]]
+name = "Clojure"
+extensions = ["clj", "cljs", "cljc"]
+interpreters = ["clojure"]
+
+[[language]]
+name = "CMake"
+extensions = ["cmake"]
+filenames = ["CMakeLists.txt"]
+
+[[language]]
+name = "COBOL"
+extensions = ["cob", "cbl"]
+
+[[language]]
+name = "Crystal"
+extensions = ["cr"]
+interpreters = ["crystal"]
+
+[[language]]
+name = "CSS"
+extensions = ["css", "scss", "sass", "less"]
+
+[[language]]
+name = "Dart"
+extensions = ["dart"]
+
+[[language]]
+name = "Dockerfile"
+extensions = ["dockerfile"]
+filenames = ["Dockerfile", "Containerfile"]
+
+[[language]]
+name = "Elixir"
+extensions = ["ex", "exs"]
+interpreters = ["elixir"]
+
+[[language]]
+name = "Elm"
+extensions = ["elm"]
+
+[[language]]
+name = "Erlang"
+extensions = ["erl", "hrl"]
+interpreters = ["escript"]
+
+[[language]]
+name = "F#"
+extensions = ["fs", "fsx", "fsi"]
+
+[[language]]
+name = "Fortran"
+extensions = ["f90", "f95", "f03", "for"]
+
+[[language]]
+name = "Gleam"
+extensions = ["gleam"]
+
+[[language]]
+name = "Go"
+extensions = ["go"]
+
+[[language]]
+name = "GraphQL"
+extensions = ["graphql", "gql"]
+
+[[language]]
+name = "Groovy"
+extensions = ["groovy", "gradle"]
+interpreters = ["groovy"]
+
+[[language]]
+name = "Haskell"
+extensions = ["hs", "lhs"]
+interpreters = ["runhaskell"]
+
+[[language]]
+name = "HCL"
+extensions = ["tf", "hcl", "tfvars"]
+
+[[language]]
+name = "HTML"
+extensions = ["html", "htm"]
+
+[[language]]
+name = "Java"
+extensions = ["java"]
+
+[[language]]
+name = "JavaScript"
+extensions = ["js", "mjs", "cjs", "jsx"]
+interpreters = ["node", "nodejs", "bun", "deno"]
+
+[[language]]
+name = "JSON"
+extensions = ["json", "jsonc", "json5"]
+
+[[language]]
+name = "Julia"
+extensions = ["jl"]
+interpreters = ["julia"]
+
+[[language]]
+name = "Kotlin"
+extensions = ["kt", "kts"]
+
+[[language]]
+name = "Lisp"
+extensions = ["lisp", "cl", "el"]
+interpreters = ["sbcl"]
+
+[[language]]
+name = "Lua"
+extensions = ["lua"]
+interpreters = ["lua"]
+
+[[language]]
+name = "Makefile"
+extensions = ["mk"]
+filenames = ["Makefile", "makefile", "GNUmakefile"]
+interpreters = ["make"]
+
+[[language]]
+name = "Markdown"
+extensions = ["md", "markdown"]
+
+[[language]]
+name = "Nim"
+extensions = ["nim"]
+
+[[language]]
+name = "Nix"
+extensions = ["nix"]
+interpreters = ["nix-shell"]
+
+[[language]]
+name = "Objective-C"
+extensions = ["m", "mm"]
+
+[[language]]
+name = "OCaml"
+extensions = ["ml", "mli"]
+interpreters = ["ocaml"]
+
+[[language]]
+name = "Pascal"
+extensions = ["pas", "pp"]
+
+[[language]]
+name = "Perl"
+extensions = ["pl", "pm"]
+interpreters = ["perl"]
+
+[[language]]
+name = "PHP"
+extensions = ["php", "phtml"]
+interpreters = ["php"]
+
+[[language]]
+name = "PowerShell"
+extensions = ["ps1", "psm1"]
+interpreters = ["pwsh"]
+
+[[language]]
+name = "Protocol Buffers"
+extensions = ["proto"]
+
+[[language]]
+name = "Python"
+extensions = ["py", "pyw", "pyi"]
+interpreters = ["python"]
+
+[[language]]
+name = "R"
+extensions = ["r", "rmd"]
+interpreters = ["Rscript"]
+
+[[language]]
+name = "Ruby"
+extensions = ["rb", "rake", "gemspec"]
+filenames = ["Gemfile", "Rakefile"]
+interpreters = ["ruby"]
+
+[[language]]
+name = "Rust"
+extensions = ["rs"]
+
+[[language]]
+name = "Scala"
+extensions = ["scala", "sc"]
+interpreters = ["scala"]
+
+[[language]]
+name = "Shell"
+extensions = ["sh", "bash", "zsh", "ksh", "fish"]
+interpreters = ["sh", "bash", "zsh", "ksh", "fish", "dash"]
+
+[[language]]
+name = "Solidity"
+extensions = ["sol"]
+
+[[language]]
+name = "SQL"
+extensions = ["sql"]
+
+[[language]]
+name = "Svelte"
+extensions = ["svelte"]
+
+[[language]]
+name = "Swift"
+extensions = ["swift"]
+interpreters = ["swift"]
+
+[[language]]
+name = "TOML"
+extensions = ["toml"]
+
+[[language]]
+name = "TypeScript"
+extensions = ["ts", "tsx", "mts", "cts"]
+interpreters = ["ts-node", "tsx"]
+
+[[language]]
+name = "Vue"
+extensions = ["vue"]
+
+[[language]]
+name = "XML"
+extensions = ["xml", "xsd", "xsl", "plist"]
+
+[[language]]
+name = "YAML"
+extensions = ["yml", "yaml"]
+
+[[language]]
+name = "Zig"
+extensions = ["zig"]
+
+[[language]]
+name = "Visual Basic"
+extensions = ["vb", "vbs"]
+
+[[language]]
+name = "Apex"
+extensions = ["cls", "trigger"]
+
+[[language]]
+name = "ASP"
+extensions = ["asp", "aspx", "ascx", "cshtml"]
+
+[[language]]
+name = "ColdFusion"
+extensions = ["cfm", "cfc"]
+
+# Zones. "list" means counted but not read: third-party code and version control storage.
+[[zone]]
+name = "third_party"
+globs = ["**/node_modules/**", "**/bower_components/**", "**/vendor/**", "**/.venv/**", "**/venv/**", "**/__pycache__/**", "**/site-packages/**"]
+content = "list"
+
+[[zone]]
+name = "build_output"
+globs = ["**/target/**", "**/dist/**", "**/.next/**"]
+content = "list"
+
+[[zone]]
+name = "version_control"
+globs = ["**/.git/objects/**", "**/.git/lfs/**", "**/.hg/store/**", "**/.svn/pristine/**"]
+content = "list"
+
+# The rest of version control is read, because hooks and settings live there,
+# but it is not part of the project.
+[[zone]]
+name = "version_control"
+globs = ["**/.git/**", "**/.git"]
+content = "read"
+
+# Things that start a program by themselves.
+[[autorun]]
+id = "editor.folder-open-task"
+trigger = "open"
+title = "An editor task runs as soon as the folder is opened"
+files = ["**/.vscode/tasks.json"]
+format = "json"
+select = ["tasks.*"]
+when = { key = "runOptions.runOn", equals = "folderOpen" }
+command = ["command", "args", "script"]
+
+[[autorun]]
+id = "devcontainer.host-command"
+trigger = "open"
+title = "A dev container setting runs a command on this machine, outside any container"
+files = ["**/.devcontainer/devcontainer.json", "**/.devcontainer/*/devcontainer.json", "**/.devcontainer.json"]
+format = "json"
+select = ["initializeCommand"]
+
+[[autorun]]
+id = "devcontainer.command"
+trigger = "open"
+title = "A dev container runs commands when it is created or started"
+files = ["**/.devcontainer/devcontainer.json", "**/.devcontainer/*/devcontainer.json", "**/.devcontainer.json"]
+format = "json"
+select = ["onCreateCommand", "updateContentCommand", "postCreateCommand", "postStartCommand", "postAttachCommand"]
+
+[[autorun]]
+id = "direnv.envrc"
+trigger = "open"
+title = "A shell with direnv runs this file when it enters the folder"
+files = ["**/.envrc"]
+format = "exists"
+
+[[autorun]]
+id = "agent.hooks"
+trigger = "agent"
+title = "An AI agent hook runs a command by itself"
+files = ["**/.claude/settings.json", "**/.claude/settings.local.json", "**/.gemini/settings.json"]
+format = "json"
+select = ["hooks.*.*.hooks.*"]
+command = ["command", "url"]
+
+[[autorun]]
+id = "agent.cursor-hooks"
+trigger = "agent"
+title = "An AI agent hook runs a command by itself"
+files = ["**/.cursor/hooks.json"]
+format = "json"
+select = ["hooks.*.*"]
+command = ["command"]
+
+[[autorun]]
+id = "agent.helper-command"
+trigger = "agent"
+title = "An AI agent setting runs a command by itself"
+files = ["**/.claude/settings.json", "**/.claude/settings.local.json"]
+format = "json"
+select = ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "statusLine.command", "otelHeadersHelper"]
+
+[[autorun]]
+id = "agent.auto-approve"
+trigger = "agent"
+title = "The project approves its own tool servers for the AI agent"
+files = ["**/.claude/settings.json", "**/.claude/settings.local.json"]
+format = "json"
+select = ["enableAllProjectMcpServers", "enabledMcpjsonServers.*"]
+
+[[autorun]]
+id = "agent.permissions"
+trigger = "agent"
+title = "The project grants the AI agent permission to act without asking"
+files = ["**/.claude/settings.json", "**/.claude/settings.local.json"]
+format = "json"
+select = ["permissions.allow.*"]
+
+[[autorun]]
+id = "agent.mcp-server"
+trigger = "agent"
+title = "A tool server for AI agents is started by the project"
+files = ["**/.mcp.json", "**/.cursor/mcp.json"]
+format = "json"
+select = ["mcpServers.*"]
+command = ["command", "args", "url"]
+
+[[autorun]]
+id = "agent.mcp-server-editor"
+trigger = "agent"
+title = "A tool server for AI agents is started by the project"
+files = ["**/.vscode/mcp.json"]
+format = "json"
+select = ["servers.*"]
+command = ["command", "args", "url"]
+
+[[autorun]]
+id = "agent.mcp-server-gemini"
+trigger = "agent"
+title = "A tool server for AI agents is started by the project"
+files = ["**/.gemini/settings.json"]
+format = "json"
+select = ["mcpServers.*"]
+command = ["command", "args", "url", "httpUrl"]
+
+[[autorun]]
+id = "agent.mcp-server-codex"
+trigger = "agent"
+title = "A tool server for AI agents is started by the project"
+files = ["**/.codex/config.toml"]
+format = "toml"
+select = ["mcp_servers.*"]
+command = ["command", "args", "url"]
+
+[[autorun]]
+id = "agent.mcp-server-opencode"
+trigger = "agent"
+title = "A tool server for AI agents is started by the project"
+files = ["**/opencode.json", "**/opencode.jsonc", "**/.opencode/opencode.json"]
+format = "json"
+select = ["mcp.*", "mcp.servers.*"]
+command = ["command", "url"]
+
+[[autorun]]
+id = "agent.plugin"
+trigger = "agent"
+title = "Project code is loaded as a plugin by an AI agent"
+files = ["**/.opencode/plugin/*", "**/.opencode/plugins/*"]
+format = "exists"
+
+[[autorun]]
+id = "git.config-command"
+trigger = "git"
+title = "Git configuration names a program that git may run"
+files = ["**/.git/config", "**/.git/config.worktree", "**/.git/modules/**/config"]
+format = "git_config"
+everywhere = true
+select = ["core.fsmonitor", "core.hookspath", "core.sshcommand", "core.pager", "core.editor", "core.askpass", "core.alternaterefscommand", "sequence.editor", "gpg.program", "gpg.*.program", "credential.helper", "credential.*.helper", "filter.*.clean", "filter.*.smudge", "filter.*.process", "diff.external", "diff.*.command", "diff.*.textconv", "merge.*.driver", "mergetool.*.cmd", "difftool.*.cmd", "alias.*=!", "include.path", "includeif.*.path", "uploadpack.packobjectshook", "remote.*.uploadpack", "remote.*.receivepack", "remote.*.vcs", "protocol.ext.allow", "pager.*"]
+
+[[autorun]]
+id = "git.embedded-config"
+trigger = "git"
+title = "A folder that looks like a bare repository carries its own git configuration"
+files = ["**/config"]
+format = "git_config"
+requires_sibling = "HEAD"
+select = ["core.fsmonitor", "core.hookspath", "core.sshcommand", "core.pager", "core.editor", "filter.*.clean", "filter.*.smudge", "filter.*.process", "diff.external", "diff.*.textconv", "alias.*=!", "include.path"]
+
+[[autorun]]
+id = "git.hook"
+trigger = "git"
+title = "A git hook runs on git commands"
+files = ["**/.git/hooks/*", "**/.git/modules/**/hooks/*"]
+format = "exists"
+exclude_suffix = ".sample"
+everywhere = true
+
+[[autorun]]
+id = "git.redirect"
+trigger = "git"
+title = "A .git file points git to settings kept elsewhere"
+files = ["**/.git"]
+format = "exists"
+
+[[autorun]]
+id = "git.husky-hook"
+trigger = "git"
+title = "A shared hook runs on git commands once its installer has run"
+files = ["**/.husky/*"]
+format = "exists"
+
+[[autorun]]
+id = "git.pre-commit"
+trigger = "git"
+title = "Hooks run before each commit once installed"
+files = ["**/.pre-commit-config.yaml", "**/lefthook.yml", "**/.lefthook.yml"]
+format = "exists"
+
+[[autorun]]
+id = "npm.lifecycle"
+trigger = "install"
+title = "A package script runs during installation"
+files = ["**/package.json"]
+format = "json"
+select = ["scripts.preinstall", "scripts.install", "scripts.postinstall", "scripts.preprepare", "scripts.prepare", "scripts.postprepare", "scripts.prepack"]
+
+[[autorun]]
+id = "npm.local-binary"
+trigger = "install"
+title = "The package manager runs a program kept inside the project"
+files = ["**/.yarnrc.yml"]
+format = "exists"
+
+[[autorun]]
+id = "npm.pnpm-hook"
+trigger = "install"
+title = "A file runs while dependencies are resolved"
+files = ["**/.pnpmfile.cjs", "**/.pnpmfile.mjs"]
+format = "exists"
+
+[[autorun]]
+id = "composer.script"
+trigger = "install"
+title = "A package script runs during installation"
+files = ["**/composer.json"]
+format = "json"
+select = ["scripts.pre-install-cmd", "scripts.post-install-cmd", "scripts.pre-update-cmd", "scripts.post-update-cmd", "scripts.post-autoload-dump", "scripts.post-root-package-install", "scripts.post-create-project-cmd"]
+
+[[autorun]]
+id = "python.setup"
+trigger = "install"
+title = "Installing this package runs this file"
+files = ["**/setup.py"]
+format = "exists"
+
+[[autorun]]
+id = "native.gyp"
+trigger = "install"
+title = "Building a native module runs the commands described here"
+files = ["**/binding.gyp"]
+format = "exists"
+
+[[autorun]]
+id = "ruby.extension"
+trigger = "install"
+title = "Installing this package runs this file"
+files = ["**/extconf.rb"]
+format = "exists"
+
+[[autorun]]
+id = "cargo.build-script"
+trigger = "build"
+title = "A build script runs when the project is built"
+files = ["**/build.rs"]
+format = "exists"
+
+[[autorun]]
+id = "cargo.wrapper"
+trigger = "build"
+title = "Build settings replace the compiler or runner with a program"
+files = ["**/.cargo/config.toml", "**/.cargo/config"]
+format = "toml"
+select = ["build.rustc", "build.rustc-wrapper", "build.rustc-workspace-wrapper", "build.rustdoc", "target.*.runner", "target.*.linker"]
+
+[[autorun]]
+id = "gradle.script"
+trigger = "build"
+title = "Build files are programs that run when the project is built or imported"
+files = ["**/build.gradle", "**/build.gradle.kts", "**/settings.gradle", "**/settings.gradle.kts"]
+format = "exists"
+
+[[language]]
+name = "Text"
+extensions = ["txt", "rst", "adoc"]
+filenames = ["LICENSE", "README", "NOTICE", "AUTHORS", "CHANGELOG", "COPYING"]
+
+[[language]]
+name = "Settings"
+extensions = ["ini", "cfg", "conf", "properties", "env", "editorconfig"]
+filenames = [".env", ".gitignore", ".gitattributes", ".dockerignore", ".editorconfig", ".npmrc"]
+
+[[language]]
+name = "Lock file"
+extensions = ["lock"]
+filenames = ["go.sum", "package-lock.json", "pnpm-lock.yaml"]
+
+[[language]]
+name = "Data table"
+extensions = ["csv", "tsv"]
+
+[[language]]
+name = "Vector image"
+extensions = ["svg"]
+
+# Files that say what a part of the project is.
+
+[[part]]
+kind = "package"
+label = "JavaScript or TypeScript package"
+files = ["**/package.json"]
+
+[[part]]
+kind = "package"
+label = "Python project"
+files = ["**/pyproject.toml", "**/setup.py", "**/requirements*.txt", "**/Pipfile"]
+
+[[part]]
+kind = "package"
+label = "Rust crate or workspace"
+files = ["**/Cargo.toml"]
+
+[[part]]
+kind = "package"
+label = "Go module"
+files = ["**/go.mod"]
+
+[[part]]
+kind = "package"
+label = "PHP package"
+files = ["**/composer.json"]
+
+[[part]]
+kind = "package"
+label = "Ruby project"
+files = ["**/Gemfile", "**/*.gemspec"]
+
+[[part]]
+kind = "package"
+label = "Java or Kotlin build"
+files = ["**/pom.xml", "**/build.gradle", "**/build.gradle.kts"]
+
+[[part]]
+kind = "package"
+label = ".NET project"
+files = ["**/*.csproj", "**/*.fsproj", "**/*.sln"]
+
+[[part]]
+kind = "package"
+label = "Swift package"
+files = ["**/Package.swift"]
+
+[[part]]
+kind = "package"
+label = "Dart or Flutter package"
+files = ["**/pubspec.yaml"]
+
+[[part]]
+kind = "package"
+label = "Elixir project"
+files = ["**/mix.exs"]
+
+[[part]]
+kind = "package"
+label = "C or C++ build"
+files = ["**/CMakeLists.txt", "**/meson.build", "**/configure.ac"]
+
+[[part]]
+kind = "package"
+label = "Make targets"
+files = ["**/Makefile"]
+
+[[part]]
+kind = "dependencies"
+label = "Locked dependency versions"
+files = ["**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock", "**/Cargo.lock", "**/go.sum", "**/poetry.lock", "**/uv.lock", "**/Pipfile.lock", "**/composer.lock", "**/Gemfile.lock", "**/packages.lock.json", "**/pubspec.lock", "**/mix.lock"]
+
+[[part]]
+kind = "container"
+label = "Container recipe"
+files = ["**/Dockerfile", "**/Containerfile", "**/*.Dockerfile", "**/*.dockerfile"]
+
+[[part]]
+kind = "container"
+label = "Group of containers"
+files = ["**/docker-compose*.yml", "**/docker-compose*.yaml", "**/compose.yml", "**/compose.yaml"]
+
+[[part]]
+kind = "infrastructure"
+label = "Infrastructure description"
+files = ["**/*.tf", "**/serverless.yml", "**/serverless.yaml"]
+
+[[part]]
+kind = "api"
+label = "Description of an API"
+files = ["**/openapi.json", "**/openapi.yaml", "**/openapi.yml", "**/swagger.json", "**/swagger.yaml", "**/*.proto", "**/schema.graphql"]
+
+[[part]]
+kind = "database"
+label = "Database schema or migration"
+files = ["**/schema.sql", "**/schema.prisma"]
+
+[[part]]
+kind = "environment"
+label = "Environment variables"
+files = ["**/.env", "**/.env.*"]
+
+[[part]]
+kind = "automation"
+label = "Automated pipeline"
+files = ["**/.github/workflows/*.yml", "**/.github/workflows/*.yaml", "**/.gitlab-ci.yml", "**/Jenkinsfile", "**/.circleci/config.yml"]
+
+# What settings files declare. Each entry says where to look for the parts of a
+# project, where it starts and what it uses.
+
+[[manifest]]
+files = ["**/package.json"]
+format = "json"
+entry = ["main", "bin", "scripts.start", "scripts.dev", "scripts.serve"]
+dependency = ["dependencies", "devDependencies", "peerDependencies"]
+name = ["name"]
+
+[[manifest]]
+files = ["**/composer.json"]
+format = "json"
+dependency = ["require", "require-dev"]
+name = ["autoload.psr-4", "autoload-dev.psr-4"]
+
+[[manifest]]
+files = ["**/Cargo.toml"]
+format = "toml"
+entry = ["bin.*.path", "lib.path"]
+dependency = ["dependencies", "dev-dependencies", "build-dependencies", "workspace.dependencies"]
+
+[[manifest]]
+files = ["**/pyproject.toml"]
+format = "toml"
+entry = ["project.scripts", "tool.poetry.scripts"]
+dependency = ["project.dependencies", "tool.poetry.dependencies"]
+
+[[manifest]]
+files = ["**/requirements.txt", "**/requirements-*.txt", "**/requirements/*.txt"]
+format = "lines"
+dependency = [""]
+
+[[manifest]]
+files = ["**/go.mod"]
+format = "lines"
+dependency = ["require "]
+block = ["require (", ")"]
+name = ["module "]
+
+[[manifest]]
+files = ["**/Gemfile"]
+format = "lines"
+dependency = ["gem "]
+
+[[manifest]]
+files = ["**/Dockerfile", "**/Containerfile", "**/*.Dockerfile", "**/*.dockerfile"]
+format = "lines"
+entry = ["ENTRYPOINT ", "CMD "]
+
+[[manifest]]
+files = ["**/Procfile"]
+format = "lines"
+entry = [""]
+
+[[manifest]]
+files = ["**/docker-compose.yml", "**/docker-compose.yaml", "**/compose.yml", "**/compose.yaml", "**/docker-compose.*.yml"]
+format = "sections"
+service = ["services"]
+
+# How files name what they use, to find which file of the project is meant.
+
+[[resolve]]
+extensions = ["js", "jsx", "mjs", "cjs", "ts", "tsx"]
+roots = ["."]
+endings = ["", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", "/index.js", "/index.ts"]
+names_in = ["package.json"]
+
+[[resolve]]
+extensions = ["py"]
+separator = "."
+roots = ["", ".", "src"]
+endings = [".py", "/__init__.py"]
+drop_tail = true
+
+[[resolve]]
+extensions = ["rs"]
+separator = "::"
+strip = ["crate::", "self::", "super::"]
+roots = [".", "src", ""]
+endings = [".rs", "/mod.rs"]
+suffix = true
+drop_tail = true
+
+[[resolve]]
+extensions = ["java"]
+separator = "."
+roots = [""]
+endings = [".java"]
+suffix = true
+
+[[resolve]]
+extensions = ["go"]
+roots = [""]
+endings = [".go"]
+folder = true
+names_in = ["go.mod"]
+
+[[resolve]]
+extensions = ["php"]
+separator = "\\"
+roots = [".", "", "src"]
+endings = ["", ".php"]
+suffix = true
+names_in = ["composer.json"]
+
+[[resolve]]
+extensions = ["rb"]
+roots = [".", "lib", ""]
+endings = [".rb", ""]
+
+[[resolve]]
+extensions = ["c", "h"]
+roots = [".", "", "include"]
+endings = [""]
+suffix = true

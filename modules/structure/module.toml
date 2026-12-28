@@ -1,0 +1,275 @@
+# Reads how a project is made: what it defines and what each file uses. It
+# reports facts, never flaws.
+name = "structure"
+version = 1
+# The same program as the module that looks for risky patterns, downloaded once.
+uses_tool = "opengrep"
+produces = "facts"
+architectures = ["x86_64"]
+capability = "structure"
+label = "Functions and classes"
+scope = "functions, types and imports of the languages it has rules for; calls between them are not read"
+partial = true
+keep_messages = true
+title_from_message = true
+# Endings of the files it has rules for. Any other file counts as not read.
+reads = ["py", "js", "jsx", "mjs", "cjs", "ts", "tsx", "go", "rs", "java", "php", "rb", "c", "h"]
+
+[passport]
+license = "LGPL-2.1"
+publisher = "https://github.com/opengrep/opengrep"
+tool_version = "2.2.0"
+reads = "the source files in the copy"
+downloads_from = ["docker.io", "github.com"]
+checked = "2026-12-25"
+
+[tool]
+image = "docker.io/library/debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
+args = [
+    "/data/opengrep", "scan",
+    "--config", "/module/rules.yml",
+    "--sarif", "--quiet",
+    # As many workers as the room has processors, whatever the machine has.
+    "--jobs=2",
+    "--disable-nosem", "--no-git-ignore", "--x-ignore-semgrepignore-files",
+    "--no-rewrite-rule-ids", "--max-target-bytes=5MiB", "--timeout=30",
+    "/work",
+]
+tmp_mib = 512
+tmp_exec = true
+
+[input]
+max_file_mib = 5
+
+[limits]
+memory_mib = 2048
+timeout_seconds = 900
+# It starts a thread to time each file; with fewer, some files were lost.
+processes = 2048
+
+[files]
+"rules.yml" = '''
+rules:
+  - id: function-python
+    languages: [python]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: |
+          def $NAME(...):
+              ...
+      - pattern: |
+          async def $NAME(...):
+              ...
+  - id: function-javascript
+    languages: [javascript, typescript]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: 'function $NAME(...) { ... }'
+      - pattern: '$NAME = (...) => { ... }'
+      - pattern: '$NAME = (...) => $E'
+  - id: function-go
+    languages: [go]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: 'func $NAME(...) { ... }'
+      - pattern: 'func $NAME(...) $R { ... }'
+      - pattern: 'func ($S $T) $NAME(...) $R { ... }'
+      - pattern: 'func ($S $T) $NAME(...) { ... }'
+  - id: function-rust
+    languages: [rust]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: 'fn $NAME(...) { ... }'
+      - pattern: 'fn $NAME(...) -> $R { ... }'
+  - id: function-java
+    languages: [java]
+    severity: INFO
+    message: "$NAME"
+    pattern: '$R $NAME(...) { ... }'
+  - id: function-php
+    languages: [php]
+    severity: INFO
+    message: "$NAME"
+    pattern: 'function $NAME(...) { ... }'
+  - id: function-ruby
+    languages: [ruby]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: |
+          def $NAME(...)
+            ...
+          end
+      - pattern: |
+          def self.$NAME(...)
+            ...
+          end
+  - id: function-c
+    languages: [c]
+    severity: INFO
+    message: "$NAME"
+    pattern: '$R $NAME(...) { ... }'
+  - id: class-python
+    languages: [python]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: |
+          class $NAME:
+              ...
+      - pattern: |
+          class $NAME(...):
+              ...
+  - id: class-javascript
+    languages: [javascript, typescript]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: 'class $NAME { ... }'
+      - pattern: 'class $NAME extends $B { ... }'
+  - id: class-java
+    languages: [java]
+    severity: INFO
+    message: "$NAME"
+    pattern: 'class $NAME { ... }'
+  - id: type-java
+    languages: [java]
+    severity: INFO
+    message: "$NAME"
+    pattern: 'interface $NAME { ... }'
+  - id: class-php
+    languages: [php]
+    severity: INFO
+    message: "$NAME"
+    pattern: 'class $NAME { ... }'
+  - id: class-ruby
+    languages: [ruby]
+    severity: INFO
+    message: "$NAME"
+    pattern: |
+          class $NAME
+            ...
+          end
+  - id: type-typescript
+    languages: [typescript]
+    severity: INFO
+    message: "$NAME"
+    pattern: 'interface $NAME { ... }'
+  - id: type-go
+    languages: [go]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: 'type $NAME struct { ... }'
+      - pattern: 'type $NAME interface { ... }'
+  - id: type-rust
+    languages: [rust]
+    severity: INFO
+    message: "$NAME"
+    pattern-either:
+      - pattern: 'struct $NAME { ... }'
+      - pattern: 'trait $NAME { ... }'
+  - id: import-python
+    languages: [python]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'import $NAME'
+      - pattern-not: 'from $A import $B'
+      - focus-metavariable: $NAME
+  - id: import-python-from
+    languages: [python]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'from $NAME import $X'
+      - pattern-not-regex: '^from[ \t]+\.\.[ \t]'
+      - focus-metavariable: $NAME
+  - id: import-python-member
+    languages: [python]
+    severity: INFO
+    message: "$NAME/$X"
+    patterns:
+      - pattern: 'from $NAME import $X'
+      - pattern-not-regex: '^from[ \t]+\.\.[ \t]'
+      - focus-metavariable: $X
+  # The tool loses a dot when the parent folder is all that is named.
+  - id: import-python-parent
+    languages: [python]
+    severity: INFO
+    message: "$NAME/$X"
+    pattern-regex: '(?m)^[ \t]*from[ \t]+(?P<NAME>\.\.)[ \t]+import[ \t]+\(?[ \t]*(?P<X>[A-Za-z_][A-Za-z0-9_]*)'
+  - id: import-javascript
+    languages: [javascript, typescript]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'import $X from "$NAME"'
+          - pattern: 'import {$...X} from "$NAME"'
+          - pattern: 'import "$NAME"'
+          - pattern: 'require("$NAME")'
+          - pattern: 'import("$NAME")'
+      - focus-metavariable: $NAME
+  - id: import-go
+    languages: [go]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'import "$NAME"'
+      - focus-metavariable: $NAME
+  - id: import-rust
+    languages: [rust]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'use $NAME;'
+      - focus-metavariable: $NAME
+  - id: import-rust-module
+    languages: [rust]
+    severity: INFO
+    message: "$NAME"
+    pattern-regex: '(?m)^[ \t]*(?:pub(?:\([a-z]+\))?[ \t]+)?mod[ \t]+(?P<NAME>[A-Za-z_][A-Za-z0-9_]*);'
+  - id: import-java
+    languages: [java]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'import $NAME;'
+      - focus-metavariable: $NAME
+  - id: import-php
+    languages: [php]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'use $NAME;'
+          - pattern: 'require_once "$NAME";'
+          - pattern: 'require "$NAME";'
+          - pattern: 'include "$NAME";'
+          - pattern: 'include_once "$NAME";'
+      - focus-metavariable: $NAME
+  - id: import-ruby
+    languages: [ruby]
+    severity: INFO
+    message: "$NAME"
+    patterns:
+      - pattern-either:
+          - pattern: 'require "$NAME"'
+          - pattern: 'require_relative "$NAME"'
+      - focus-metavariable: $NAME
+  - id: import-c
+    languages: [c]
+    severity: INFO
+    message: "$NAME"
+    pattern-regex: '(?m)^[ \t]*#[ \t]*include[ \t]+"(?P<NAME>[^"\n]+)"'
+'''

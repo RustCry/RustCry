@@ -1,0 +1,91 @@
+# Looks for passwords, keys and tokens left in files.
+name = "gitleaks"
+version = 3
+capability = "secrets"
+label = "Secrets left in files"
+scope = "known formats, in the files and archives as they are now; version history is not read"
+severity = "high"
+# Its messages could repeat what was found, so only the rule name is kept.
+keep_messages = false
+
+[passport]
+license = "MIT"
+publisher = "https://github.com/gitleaks/gitleaks"
+tool_version = "8.30.1"
+reads = "the text of the files in the copy"
+downloads_from = ["ghcr.io"]
+checked = "2026-12-25"
+
+[explain]
+what = "A key, password or token written in a file."
+why = "Whoever can read the file, or a copy of the project, can use it in your name."
+fix = "Revoke or change the key first, then take it out of the file and keep it outside the project. Removing the line alone is not enough if the project was ever shared."
+confirm = "Run the check again, and confirm with the provider that the old key no longer works."
+
+[tool]
+image = "ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+args = [
+    "dir", "/work",
+    "--config", "/module/rules.toml",
+    "--ignore-gitleaks-allow",
+    "--gitleaks-ignore-path", "/module/ignore-nothing",
+    "--redact=100",
+    # Without this an archive is passed over, and said to have been looked at.
+    "--max-archive-depth=4",
+    "--report-format", "sarif",
+    "--report-path", "-",
+    "--exit-code", "10",
+    "--no-banner",
+    "--no-color",
+    # At `error` an archive too deep to open is passed over in silence.
+    "--log-level", "warn",
+]
+
+# 10 means something was found, so that it cannot be confused with an error.
+found_codes = [10]
+
+# It ends as usual after not opening an archive that is too deep or locked.
+skips_said = ["skipping ", "could not read"]
+
+# The same tool installed on the computer is only used when it reports exactly
+# these made-up keys, as the image does. The keys are written in two pieces.
+# What the project could use to silence the tool.
+[input]
+obeys = [".gitleaks.toml", "gitleaks.toml", ".gitleaksignore"]
+# The default rules skip files by name, which a project could use to hide a
+# key. They are given to the tool under another name.
+skips = [
+    "*.bmp", "*.gif", "*.jpg", "*.jpeg", "*.png", "*.svg", "*.tif", "*.tiff",
+    "*.eot", "*.otf", "*.ttf", "*.woff", "*.woff2",
+    "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf", "*.bin", "*.socket", "*.vsidx",
+    "*.v2", "*.suo", "*.wsuo", "*.dll", "*.pdb", "*.exe",
+    "go.mod", "go.sum", "go.work", "go.work.sum", "gradlew", "gradlew.bat",
+    "gradle.lockfile", "mvnw", "mvnw.cmd",
+    "deno.lock", "npm-shrinkwrap.json", "package-lock.json", "pnpm-lock.yaml",
+    "yarn.lock", "Pipfile.lock", "poetry.lock",
+    "angular*.js", "bootstrap*.js", "jquery*.js", "plotly*.js", "swagger-ui*.js", "swaggerui*.js",
+    "angular*.js.map", "bootstrap*.js.map", "jquery*.js.map", "plotly*.js.map",
+    "swagger-ui*.js.map", "swaggerui*.js.map",
+    "*.gltf", "*.gem", "javascript.json", "*verification-metadata.xml*", "*database?refactorlog*",
+    # Whole places that the default rules pass over. A pattern with a `/` is
+    # matched against the path, and the file is given under another one.
+    "**/env/lib/**", "**/env/lib64/**", "**/venv/lib/**", "**/venv/lib64/**",
+    "**/virtualenv/lib/**", "**/virtualenv/lib64/**",
+    "**/lib/python[23]*/**", "**/lib64/python[23]*/**",
+    "**/python/[23]*/lib/**", "**/python/[23]*/lib64/**",
+    "**/*.dist-info/**", "**/*.dist-info", "**/vendor/**", "**/node_modules/**",
+    "**/bower_components/**", "**/.mvn/wrapper/MavenWrapperDownloader.java",
+]
+markers = ["gitleaks:allow"]
+
+[limits]
+memory_mib = 1024
+timeout_seconds = 600
+
+# Files the tool reads from /module: the engine's settings, never the project's.
+[files]
+"rules.toml" = """
+[extend]
+useDefault = true
+"""
+"ignore-nothing" = ""

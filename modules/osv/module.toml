@@ -1,0 +1,122 @@
+# Compares locked dependency versions with the OSV database of known flaws.
+name = "osv"
+version = 2
+capability = "dependencies"
+label = "Known flaws in dependencies"
+scope = "only dependency lists it recognises, and versions they fix"
+partial = true
+keep_messages = true
+
+# One library with many known flaws is one thing to update.
+cause_is_quoted_name = true
+
+[passport]
+license = "Apache-2.0"
+publisher = "https://github.com/google/osv-scanner"
+tool_version = "2.8.1"
+reads = "dependency lists in the copy and the downloaded database"
+downloads_from = ["ghcr.io", "osv-vulnerabilities.storage.googleapis.com"]
+checked = "2026-12-25"
+
+[explain]
+what = "A library the project depends on has a publicly known flaw in the version listed."
+why = "The flaw is documented, so it can be looked for. Whether your program reaches it depends on how it uses the library."
+fix = "Update the library to a fixed version and run your own tests."
+confirm = "Run the check again after the dependency list has the new version."
+
+[tool]
+image = "ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612"
+args = [
+    "scan", "source", "--recursive",
+    "--offline", "--offline-vulnerabilities",
+    "--no-resolve", "--no-ignore", "--allow-no-lockfiles",
+    # Call analysis of some languages runs the project's build scripts.
+    "--no-call-analysis=go,rust",
+    "--config=/module/config.toml",
+    "--verbosity=error", "--format=sarif",
+    "/work",
+]
+env = { OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY = "/data" }
+# When the database of one kind of dependency cannot be read, the tool says so
+# here and still ends as if it had looked at everything.
+errors_on_stderr = true
+# 1 means flaws were found.
+ok_codes = [0]
+found_codes = [1]
+
+# The database is downloaded once. The tool fetches the ecosystems it sees, so
+# it is shown one made-up project of each.
+[install]
+image = "ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612"
+args = [
+    "scan", "source",
+    "--offline-vulnerabilities", "--download-offline-databases",
+    "--no-resolve", "--allow-no-lockfiles", "--no-call-analysis=go,rust",
+    "--config=/module/config.toml",
+    "--verbosity=error",
+    "--lockfile=/module/package-lock.json",
+    "--lockfile=/module/requirements.txt",
+    "--lockfile=/module/go.mod",
+    "--lockfile=/module/Cargo.lock",
+    "--lockfile=/module/composer.lock",
+    "--lockfile=/module/Gemfile.lock",
+    "--lockfile=/module/pom.xml",
+    "--lockfile=/module/packages.lock.json",
+    "--lockfile=/module/pubspec.lock",
+    "--lockfile=/module/mix.lock",
+]
+env = { OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY = "/data" }
+ok_codes = [0, 1]
+memory_mib = 2048
+timeout_seconds = 1800
+
+[input]
+obeys = ["osv-scanner.toml"]
+
+[limits]
+memory_mib = 2048
+timeout_seconds = 600
+
+[files]
+"config.toml" = ""
+"package-lock.json" = '{"name":"seed","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"seed","version":"1.0.0"},"node_modules/seed-dependency":{"version":"1.0.0"}}}'
+"requirements.txt" = "seed-dependency==1.0.0\n"
+"go.mod" = "module example.com/seed\n\ngo 1.21\n\nrequire example.com/dependency v1.0.0\n"
+"Cargo.lock" = """
+version = 3
+[[package]]
+name = "seed-dependency"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+"""
+"composer.lock" = '{"packages":[{"name":"seed/dependency","version":"1.0.0"}],"packages-dev":[]}'
+"Gemfile.lock" = """
+GEM
+  remote: https://rubygems.org/
+  specs:
+    seed-dependency (1.0.0)
+
+PLATFORMS
+  ruby
+
+DEPENDENCIES
+  seed-dependency
+"""
+"pom.xml" = """
+<project><modelVersion>4.0.0</modelVersion><groupId>com.example</groupId><artifactId>seed</artifactId><version>1.0.0</version>
+<dependencies><dependency><groupId>com.example</groupId><artifactId>dependency</artifactId><version>1.0.0</version></dependency></dependencies></project>
+"""
+"packages.lock.json" = '{"version":1,"dependencies":{"net8.0":{"Seed.Dependency":{"type":"Direct","resolved":"1.0.0"}}}}'
+"pubspec.lock" = """
+packages:
+  seed_dependency:
+    dependency: "direct main"
+    description: {name: seed_dependency, url: "https://pub.dev"}
+    source: hosted
+    version: "1.0.0"
+"""
+"mix.lock" = """
+%{
+  "seed_dependency": {:hex, :seed_dependency, "1.0.0", "0000000000000000000000000000000000000000000000000000000000000001", [:mix], [], "hexpm", "0000000000000000000000000000000000000000000000000000000000000001"},
+}
+"""

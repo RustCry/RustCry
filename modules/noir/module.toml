@@ -1,0 +1,34 @@
+# Lists the addresses a web program answers, read from its source.
+name = "noir"
+version = 1
+capability = "routes"
+label = "Addresses the program answers"
+scope = "only the frameworks the tool recognises"
+partial = true
+# With no address found it writes no list, and says that it succeeded.
+omits_empty_results = true
+severity = "info"
+keep_messages = true
+title_from_message = true
+
+[passport]
+license = "MIT"
+publisher = "https://github.com/owasp-noir/noir"
+tool_version = "1.6.0"
+reads = "the source files in the copy"
+downloads_from = ["ghcr.io"]
+checked = "2026-12-25"
+
+[explain]
+what = "An address the program appears to answer, with the parameters it takes."
+why = "Every address is a door: each one needs a decision about who may use it."
+fix = "Nothing to fix by itself. Remove addresses you do not mean to offer."
+confirm = "Compare the list with what you expect the program to offer."
+
+[tool]
+image = "ghcr.io/owasp-noir/noir@sha256:98a4d0e90fd424fd8469f9610cbbec4490b683cebaf5d6a978591785892cda29"
+args = ["noir", "scan", "/work", "--format", "sarif", "--no-log", "--no-color", "--no-spinner"]
+
+[limits]
+memory_mib = 1024
+timeout_seconds = 600
