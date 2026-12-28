@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     ffi::OsString,
     fs,
     io::Write as _,
@@ -80,8 +81,20 @@ pub struct Settings {
     /// The keys that work here, in the last line.
     pub hints: bool,
     /// The program of the AI: `codex`, another account of it such as
-    /// `codex2`, or `claude`.
+    /// `codex2`, or `claude`. Empty while none was chosen.
     pub ai_program: String,
+    /// The model and the effort asked of it. Empty leaves those of the account.
+    pub ai_model: String,
+    pub ai_effort: String,
+    /// The AI may run the tools that come with RustCry without asking.
+    pub ai_may_check: bool,
+    /// Memory of the room of each tool. Zero leaves what each one asks for.
+    pub tool_memory_mib: u32,
+    /// The person went through the first screens.
+    pub setup_done: bool,
+    /// For each folder, the programs of the AI that may be sent its extracts.
+    /// Last, because it is written as a table.
+    pub sending: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for Settings {
@@ -100,16 +113,21 @@ impl Default for Settings {
             tabs: Bar::Line,
             animations: true,
             hints: true,
-            ai_program: "codex".to_owned(),
+            ai_program: String::new(),
+            ai_model: String::new(),
+            ai_effort: String::new(),
+            ai_may_check: false,
+            tool_memory_mib: 0,
+            setup_done: false,
+            sending: BTreeMap::new(),
         }
     }
 }
 
-/// The programs of the AI that can be chosen: `codex` and, when `path` holds
-/// them, the programs of the other AIs and other accounts of one, such as
-/// `codex2`.
+/// The programs of the AI found in `path`: those of each AI and other accounts
+/// of one, such as `codex2`.
 pub fn ai_programs(path: Option<OsString>) -> Vec<String> {
-    let mut found = vec!["codex".to_owned()];
+    let mut found: Vec<String> = Vec::new();
     let folders = path.iter().flat_map(std::env::split_paths);
     for folder in folders.filter(|folder| folder.is_absolute()) {
         let Ok(entries) = fs::read_dir(folder) else {
@@ -165,6 +183,31 @@ impl Settings {
         }
     }
 
+    pub fn may_send(&self, folder: &Path, program: &str) -> bool {
+        self.sending
+            .get(folder.to_string_lossy().as_ref())
+            .is_some_and(|allowed| allowed.iter().any(|name| name == program))
+    }
+
+    pub fn allow_sending(&mut self, folder: &Path, program: &str) {
+        if !self.may_send(folder, program) {
+            let folder = folder.to_string_lossy().into_owned();
+            self.sending
+                .entry(folder)
+                .or_default()
+                .push(program.to_owned());
+        }
+    }
+
+    /// Another program has other models and efforts.
+    pub fn choose_program(&mut self, program: &str) {
+        if self.ai_program != program {
+            program.clone_into(&mut self.ai_program);
+            self.ai_model.clear();
+            self.ai_effort.clear();
+        }
+    }
+
     /// Writes them, whole or not at all.
     pub fn save(&self, file: &Path) -> std::io::Result<()> {
         let text = toml::to_string(self).map_err(std::io::Error::other)?;
@@ -210,7 +253,23 @@ mod tests {
         }
         let path = std::env::join_paths([folder.path(), Path::new("relative")]).unwrap();
         assert_eq!(ai_programs(Some(path)), ["codex", "codex2"]);
-        assert_eq!(ai_programs(None), ["codex"]);
+        assert!(ai_programs(None).is_empty());
+    }
+
+    #[test]
+    fn a_folder_is_sent_only_to_the_program_that_was_agreed_to() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("config.toml");
+        let mut chosen = Settings::default();
+        let project = Path::new("/projects/shop.v2");
+        assert!(!chosen.may_send(project, "codex"));
+        chosen.allow_sending(project, "codex");
+        chosen.save(&file).unwrap();
+        let (read, why) = Settings::load(Some(&file));
+        assert_eq!(why, None);
+        assert!(read.may_send(project, "codex"));
+        assert!(!read.may_send(project, "claude"));
+        assert!(!read.may_send(Path::new("/projects/other"), "codex"));
     }
 
     #[test]

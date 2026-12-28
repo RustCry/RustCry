@@ -62,10 +62,8 @@ enum Command {
         path: PathBuf,
         /// What you want to know.
         question: String,
-        /// Let modules of your own run if the AI asks. Those that come with
-        /// RustCry run without this: they only read, in closed rooms.
-        #[arg(long)]
-        allow_check: bool,
+        #[command(flatten)]
+        ai: ask::AiArgs,
         /// Go on with the last conversation about the folder: its questions
         /// and answers are sent to the AI again.
         #[arg(long = "continue")]
@@ -119,6 +117,8 @@ enum Command {
         /// all, access, data, secrets, exposed or again.
         #[arg(long, default_value = "all")]
         focus: String,
+        #[command(flatten)]
+        ai: ask::AiArgs,
     },
     /// Where the work on a project stands and what would come next.
     Status {
@@ -256,9 +256,9 @@ fn dispatch(cli: &Cli, command: &Command) -> Result<ExitCode, Failure> {
         Command::Ask {
             path,
             question,
-            allow_check,
+            ai,
             go_on,
-        } => ask::run(engine, path, question, *allow_check, *go_on, json),
+        } => ask::run(engine, path, question, ai, *go_on, json),
         Command::Talks { path, delete: None } => talks::list(engine, path, json),
         Command::Talks {
             path,
@@ -296,14 +296,14 @@ fn dispatch(cli: &Cli, command: &Command) -> Result<ExitCode, Failure> {
         Command::Decision(args) => decision::run(engine, args, json),
         Command::Map { path } => map::run(engine, path, json),
         Command::Check { path, module } => check::run(engine, path, module.as_deref(), json),
-        Command::Audit { path, focus } => {
+        Command::Audit { path, focus, ai } => {
             let focus = rustcry_agent::Focus::from_name(focus).ok_or_else(|| {
                 Failure::new(
                     "usage",
                     anyhow::anyhow!("the focus is all, access, data, secrets, exposed or again"),
                 )
             })?;
-            ask::run(engine, path, &focus.question(true), false, false, json)
+            ask::run(engine, path, &focus.question(true), ai, false, json)
         }
         Command::Status { path, about } => status::run(engine, path, about.as_deref(), json),
         Command::Report { path, output } => report::run(engine, path, output.as_deref(), json),

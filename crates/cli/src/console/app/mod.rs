@@ -178,8 +178,6 @@ pub struct App {
     pub continuing: Option<String>,
     /// The stored conversation the AI is holding now.
     talking: Option<String>,
-    /// The folders the person agreed to send to the AI, until leaving.
-    consented: Vec<PathBuf>,
 }
 
 impl App {
@@ -216,7 +214,6 @@ impl App {
             talking: None,
             asked: None,
             read: std::collections::BTreeSet::new(),
-            consented: Vec::new(),
         }
     }
 

@@ -52,14 +52,16 @@ pub fn change(settings: &mut Settings, which: usize, forward: bool) {
         6 => settings.animations = !settings.animations,
         7 => settings.hints = !settings.hints,
         _ => {
-            let all = ai_programs(std::env::var_os("PATH"));
+            // None at all is one of the choices.
+            let mut all = vec![String::new()];
+            all.extend(ai_programs(std::env::var_os("PATH")));
             let count = all.len();
             // A name that is no longer there starts again from the first.
             let at = all.iter().position(|name| *name == settings.ai_program);
             let step = if forward { 1 } else { count.saturating_sub(1) };
             let next = at.map_or(0, |at| (at + step) % count.max(1));
             if let Some(name) = all.get(next) {
-                settings.ai_program.clone_from(name);
+                settings.choose_program(name);
             }
         }
     }
@@ -119,7 +121,11 @@ pub fn draw_settings(
         ),
         (
             theme.t("Account of the AI", "Conta da IA"),
-            settings.ai_program.as_str(),
+            if settings.ai_program.is_empty() {
+                theme.t("none", "nenhuma")
+            } else {
+                settings.ai_program.as_str()
+            },
         ),
     ];
     let mut lines = vec![

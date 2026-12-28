@@ -23,6 +23,7 @@ use std::sync::atomic::Ordering;
 pub fn settings() -> Settings {
     Settings {
         language: Lang::En,
+        ai_program: "codex".to_owned(),
         ..Settings::default()
     }
 }

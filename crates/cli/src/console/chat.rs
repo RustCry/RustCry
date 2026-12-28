@@ -55,12 +55,20 @@ struct Asked {
     stop: Arc<AtomicBool>,
 }
 
+/// What the AI of a conversation began with.
+#[derive(Clone, PartialEq, Eq)]
+struct Chosen {
+    lang: Lang,
+    program: String,
+    model: Option<String>,
+    effort: Option<String>,
+}
+
 /// The conversation now open.
 struct Live {
     /// Which of the console's conversations it is.
     number: u64,
-    lang: Lang,
-    program: String,
+    chosen: Chosen,
     asks: mpsc::Sender<Asked>,
     /// The flag of the last question.
     stop: Arc<AtomicBool>,
@@ -98,7 +106,13 @@ impl Talks {
                     resume: app.continuing.clone(),
                     stop,
                 };
-                let chosen = (lang, app.settings.ai_program.clone());
+                let set = |value: &str| (!value.is_empty()).then(|| value.to_owned());
+                let chosen = Chosen {
+                    lang,
+                    program: app.ai_program(),
+                    model: set(&app.settings.ai_model),
+                    effort: set(&app.settings.ai_effort),
+                };
                 self.ask(app.conversation, &app.folder, chosen, asked);
             }
             job => {
@@ -136,15 +150,12 @@ impl Talks {
         self.ended.retain(|thread| !thread.is_finished());
     }
 
-    fn ask(&mut self, number: u64, folder: &Path, chosen: (Lang, String), asked: Asked) {
-        let (lang, program) = chosen;
+    fn ask(&mut self, number: u64, folder: &Path, chosen: Chosen, asked: Asked) {
+        let lang = chosen.lang;
         self.follow(number);
         // The AI was told which language to answer in when it began, and it
-        // runs with the account it began with.
-        let other = self
-            .live
-            .as_ref()
-            .is_some_and(|l| l.lang != lang || l.program != program);
+        // runs with the account, the model and the effort it began with.
+        let other = self.live.as_ref().is_some_and(|l| l.chosen != chosen);
         if other {
             self.retire();
         }
@@ -153,8 +164,7 @@ impl Talks {
             let talk = Talk {
                 engine: self.engine.clone(),
                 folder: folder.to_owned(),
-                lang,
-                program: program.clone(),
+                chosen: chosen.clone(),
                 maker: Arc::clone(&self.maker),
                 send: self.send.clone(),
                 open: None,
@@ -162,8 +172,7 @@ impl Talks {
             };
             Live {
                 number,
-                lang,
-                program,
+                chosen,
                 asks,
                 stop: Arc::clone(&asked.stop),
                 thread: thread::spawn(move || talk.run(&received)),
@@ -213,8 +222,7 @@ fn fault(lang: Lang) -> String {
 struct Talk {
     engine: Engine,
     folder: PathBuf,
-    lang: Lang,
-    program: String,
+    chosen: Chosen,
     maker: Maker,
     send: mpsc::Sender<Message>,
     open: Option<(Conversation, Box<dyn Provider>)>,
@@ -244,13 +252,13 @@ impl Talk {
                     ..Outcome::default()
                 },
                 Ok(Err(error)) => Outcome {
-                    error: Some(why(&error, self.lang)),
+                    error: Some(why(&error, self.chosen.lang)),
                     ..Outcome::default()
                 },
                 Err(_) => {
                     self.open = None;
                     Outcome {
-                        error: Some(fault(self.lang)),
+                        error: Some(fault(self.chosen.lang)),
                         ..Outcome::default()
                     }
                 }
@@ -274,7 +282,9 @@ impl Talk {
                     Some(id) => Conversation::resume(engine, &self.folder, id)?,
                     None => Conversation::new(engine, &self.folder)?,
                 };
-                let ai = (self.maker)(&self.folder, self.lang, &self.program)?;
+                let chosen = &self.chosen;
+                let mut ai = (self.maker)(&self.folder, chosen.lang, &chosen.program)?;
+                ai.prefer(chosen.model.clone(), chosen.effort.clone());
                 empty.insert((conversation, ai))
             }
         };

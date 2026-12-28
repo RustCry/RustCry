@@ -91,6 +91,7 @@ fn settings(lang: Lang) -> Settings {
         animations: true,
         hints: true,
         ai_program: "codex".to_owned(),
+        ..Settings::default()
     }
 }
 

@@ -93,7 +93,11 @@ impl App {
                     self.session.say(Tone::Quiet, text);
                     return Action::Nothing;
                 }
-                self.consented.push(self.folder.clone());
+                let program = self.ai_program();
+                self.settings.allow_sending(&self.folder, &program);
+                if self.settings_file.is_some() {
+                    self.keep_settings();
+                }
                 self.ask_ai(question)
             }
             Question::Check(reply) => {

@@ -23,10 +23,9 @@ mod worker;
 
 pub(crate) use settings::Lang;
 
-/// The language the person chose for the console, which is also the one the AI
-/// answers in outside it.
-pub(crate) fn ai_program() -> String {
-    Settings::load(settings_file().as_deref()).0.ai_program
+/// What the person chose, as the commands outside the console read it.
+pub(crate) fn chosen() -> Settings {
+    Settings::load(settings_file().as_deref()).0
 }
 
 /// The command that carries the tools to Claude Code: this program.
@@ -75,7 +74,7 @@ use ratatui::{
 };
 use rustcry_core::envelope::ExitCode;
 use rustcry_engine::Engine;
-use settings::Settings;
+pub(crate) use settings::Settings;
 use std::{
     io, panic,
     path::{Path, PathBuf},

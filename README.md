@@ -43,8 +43,10 @@ Set `PROJECT` to the folder of your own project. This walkthrough installs all b
 3. Optionally, investigate access controls with your configured AI provider.
 
    ```sh
-   rustcry audit "$PROJECT" --focus access
+   rustcry audit "$PROJECT" --focus access --account codex --allow-send
    ```
+
+   Nothing is sent to an AI provider without your yes: `--allow-send` here, or the answer given once in the console.
 
 4. Print the report. This works without an AI provider.
 

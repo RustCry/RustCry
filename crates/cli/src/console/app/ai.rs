@@ -10,7 +10,16 @@ impl App {
 
     /// Puts a question to the AI, warning first what leaves the machine.
     pub(super) fn question(&mut self, question: String) -> Action {
-        if self.consented.contains(&self.folder) {
+        let program = self.ai_program();
+        if program.is_empty() {
+            let text = self.t(
+                "No AI is chosen, so nothing was sent. /settings chooses one.",
+                "Não há IA escolhida, por isso nada saiu. Escolhe uma em /settings.",
+            );
+            self.session.say(Tone::Warning, text);
+            return Action::Nothing;
+        }
+        if self.settings.may_send(&self.folder, &program) {
             return self.ask_ai(question);
         }
         self.warn_before_sending();

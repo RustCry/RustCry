@@ -54,7 +54,7 @@ impl Setup {
     }
 
     fn ask(&self, more: &[&str]) -> Output {
-        let mut arguments = vec!["ask"];
+        let mut arguments = vec!["ask", "--allow-send"];
         arguments.extend(more);
         self.command(&arguments).output().unwrap()
     }
@@ -157,11 +157,11 @@ fn a_conversation_is_gone_on_with_listed_and_deleted_from_the_command_line() {
     };
 
     // With nothing kept there is nothing to go on with, and no AI is asked.
-    let (code, said) = run(&["ask", "and then?", "--continue", "--json"]);
+    let (code, said) = run(&["ask", "and then?", "--continue", "--allow-send", "--json"]);
     assert_eq!(code, Some(2));
     assert_eq!(said["error"]["code"], "unknown_conversation");
 
-    let (_, first) = run(&["ask", "is there a flaw?", "--json"]);
+    let (_, first) = run(&["ask", "is there a flaw?", "--allow-send", "--json"]);
     let out = setup.ask(&["and now?", "--continue", "--json"]);
     assert_eq!(out.status.code(), Some(0));
     let second = serde_json::from_slice::<Value>(&out.stdout).unwrap();
@@ -196,4 +196,22 @@ fn a_conversation_is_gone_on_with_listed_and_deleted_from_the_command_line() {
     assert_eq!(code, Some(0));
     let (_, listed) = run(&["talks", "--json"]);
     assert_eq!(listed["data"]["conversations"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn nothing_is_sent_without_a_yes() {
+    let setup = Setup::new();
+    let out = setup
+        .command(&["ask", "is there a flaw?"])
+        .output()
+        .unwrap();
+    // The exit code of what needs a yes, and no answer of the AI.
+    assert_eq!(out.status.code(), Some(3));
+    assert!(out.stdout.is_empty());
+    let out = setup.command(&["audit"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    let program = setup.programs.path().join("codex");
+    fs::write(&program, "#!/bin/sh\ntouch \"$0.ran\"\n").unwrap();
+    setup.command(&["ask", "?"]).output().unwrap();
+    assert!(!program.with_extension("ran").exists());
 }
