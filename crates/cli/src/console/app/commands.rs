@@ -97,8 +97,7 @@ impl App {
                 self.go(Tab::Findings);
                 self.findings.close();
             }
-            Command::Map => self.go(Tab::Map),
-            Command::Tools => self.go(Tab::Tools),
+            Command::Map | Command::Tools => self.go(Tab::Coverage),
             Command::Talks => return self.run("talks".to_owned(), Job::Talks),
             Command::Why(which) => match self.id_of(&which) {
                 Ok(id) => {
@@ -195,8 +194,7 @@ impl App {
                 self.data = Data::default();
                 self.numbers = Numbers::default();
                 self.findings = FindingsPage::default();
-                self.map = MapPage::default();
-                self.tools = ToolsPage::default();
+                self.coverage = CoveragePage::default();
                 self.notebook = NotebookPage::default();
                 self.failed.clear();
                 self.failed_detail = None;

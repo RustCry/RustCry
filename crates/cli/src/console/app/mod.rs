@@ -8,11 +8,11 @@ use super::{
     listing,
     pages::{
         Data, Effect, Numbers, Purpose, Question,
+        coverage::CoveragePage,
         findings::FindingsPage,
-        map::{MapPage, View},
         notebook::NotebookPage,
         overlay::{self, Overlay},
-        tools::ToolsPage,
+        uses::UsesView,
     },
     session::{Session, Tone},
     settings::{Lang, Settings},
@@ -54,16 +54,14 @@ pub enum Tab {
     #[default]
     Session,
     Findings,
-    Map,
-    Tools,
+    Coverage,
     Notebook,
 }
 
-pub const TABS: [(Tab, &str, &str); 5] = [
+pub const TABS: [(Tab, &str, &str); 4] = [
     (Tab::Session, "Session", "Conversa"),
     (Tab::Findings, "Findings", "Falhas"),
-    (Tab::Map, "Map", "Mapa"),
-    (Tab::Tools, "Tools", "Ferramentas"),
+    (Tab::Coverage, "Coverage", "Cobertura"),
     (Tab::Notebook, "Notebook", "Caderno"),
 ];
 
@@ -141,8 +139,7 @@ pub struct App {
     pub tab: Tab,
     pub session: Session,
     pub findings: FindingsPage,
-    pub map: MapPage,
-    pub tools: ToolsPage,
+    pub coverage: CoveragePage,
     pub notebook: NotebookPage,
     pub data: Data,
     pub numbers: Numbers,
@@ -192,8 +189,7 @@ impl App {
             tab: Tab::Session,
             session: Session::default(),
             findings: FindingsPage::default(),
-            map: MapPage::default(),
-            tools: ToolsPage::default(),
+            coverage: CoveragePage::default(),
             notebook: NotebookPage::default(),
             data: Data::default(),
             numbers: Numbers::default(),

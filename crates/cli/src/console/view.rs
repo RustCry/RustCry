@@ -100,8 +100,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App, terminal: Colours) {
         Tab::Findings => app
             .findings
             .draw(frame, body, &app.data, &app.numbers, theme),
-        Tab::Map => app.map.draw(frame, body, &app.data, &app.numbers, theme),
-        Tab::Tools => app.tools.draw(frame, body, &app.data, theme),
+        Tab::Coverage => app.coverage.draw(frame, body, &app.data, theme),
         Tab::Notebook => app.notebook.draw(frame, body, &app.data, theme),
     }
 
@@ -186,13 +185,12 @@ fn page_keys(tab: Tab) -> &'static [(&'static str, &'static str, &'static str)] 
     match tab {
         Tab::Session => keys::SESSION,
         Tab::Findings => keys::FINDINGS,
-        Tab::Map => keys::MAP,
-        Tab::Tools => keys::TOOLS,
+        Tab::Coverage => keys::COVERAGE,
         Tab::Notebook => keys::NOTEBOOK,
     }
 }
 
-/// The five pages, with the one in front marked and how many flaws are open.
+/// The four pages, with the one in front marked and how many flaws are open.
 fn tabs(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
     let (open, before) = app.data.report.as_ref().map_or((0, 0), pages::counts);
     let open = open + before;
@@ -302,6 +300,10 @@ fn footer(app: &App, theme: Theme, narrow: bool) -> String {
         };
     }
     let text = match app.tab {
+        Tab::Findings if app.findings.uses.is_some() => short(
+            "↑↓ · Enter open · Esc back",
+            "↑↓ · Enter abrir · Esc voltar",
+        ),
         Tab::Findings if app.findings.open.is_some() => short(
             "Esc back · a ask AI · r reject · u uses",
             "Esc voltar · a perguntar · r rejeitar · u usos",
@@ -310,11 +312,7 @@ fn footer(app: &App, theme: Theme, narrow: bool) -> String {
             "Enter open · a ask AI · r reject · f filter",
             "Enter abrir · a perguntar · r rejeitar · f filtro",
         ),
-        Tab::Map => short(
-            "1-4 views · ↑↓ · Enter open",
-            "1-4 vistas · ↑↓ · Enter abrir",
-        ),
-        Tab::Tools => short(
+        Tab::Coverage => short(
             "↑↓ · Enter details · i install · c check",
             "↑↓ · Enter detalhes · i instalar · c verificar",
         ),

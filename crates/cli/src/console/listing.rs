@@ -156,8 +156,8 @@ pub fn summary(report: &Report, number: &dyn Fn(&str) -> usize, lang: Lang) -> S
             out,
             "{}: {}",
             lang.pick(
-                "Not installed (see the Tools tab)",
-                "Por instalar (ver a aba Ferramentas)"
+                "Not installed (see the Coverage tab)",
+                "Por instalar (ver a aba Cobertura)"
             ),
             sanitize(&report.not_installed.join(", "))
         );

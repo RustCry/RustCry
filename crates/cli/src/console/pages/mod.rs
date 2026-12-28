@@ -1,10 +1,10 @@
 //! The pages other than the session, and what they ask the console to do.
 
+pub mod coverage;
 pub mod findings;
-pub mod map;
 pub mod notebook;
 pub mod overlay;
-pub mod tools;
+pub mod uses;
 
 use super::{
     draw::Theme,

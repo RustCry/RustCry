@@ -57,9 +57,12 @@ impl App {
                 (self.data.status.is_none() && self.data.report.is_some())
                     .then_some((Wanted::Seen, Job::Seen))
             }),
-            Tab::Map if findings => Some((Wanted::Findings, Job::Findings)),
-            Tab::Map if self.data.map.is_none() => Some((Wanted::Map, Job::Map)),
-            Tab::Tools if self.data.tools.is_none() => Some((Wanted::Tools, Job::Tools)),
+            Tab::Coverage if findings => Some((Wanted::Findings, Job::Findings)),
+            Tab::Coverage if self.data.tools.is_none() => Some((Wanted::Tools, Job::Tools)),
+            Tab::Coverage if self.data.map.is_none() => Some((Wanted::Map, Job::Map)),
+            Tab::Coverage if self.data.status.is_none() && self.data.report.is_some() => {
+                Some((Wanted::Seen, Job::Seen))
+            }
             Tab::Notebook if self.data.notebook.is_none() => {
                 Some((Wanted::Notebook, Job::Notebook))
             }
@@ -392,7 +395,7 @@ impl App {
             match word {
                 "note" | "goal" | "todo" | "close" | "approve" => self.data.notebook = None,
                 "reject" | "reopen" => self.data.notebook = None,
-                "install" => self.data.tools = None,
+                "install" => (self.data.tools, self.data.map) = (None, None),
                 "index" => (self.data.map, self.data.impact) = (None, None),
                 "open" => (self.data.map, self.data.notebook) = (None, None),
                 _ => {}

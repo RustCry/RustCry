@@ -47,8 +47,7 @@ impl App {
         match self.tab {
             Tab::Session => self.session.wheel(up),
             Tab::Findings => self.findings.step(up, WHEEL, &self.data),
-            Tab::Map => self.map.step(up, 1, &self.data),
-            Tab::Tools => self.tools.step(up, 1, &self.data),
+            Tab::Coverage => self.coverage.step(up, 1, &self.data),
             Tab::Notebook => self.notebook.step(up, 1, &self.data),
         }
     }
@@ -195,8 +194,7 @@ impl App {
         }
         let effect = match self.tab {
             Tab::Findings => self.findings.key(key, &self.data),
-            Tab::Map => self.map.key(key, &mut self.data),
-            Tab::Tools => self.tools.key(key, &self.data),
+            Tab::Coverage => self.coverage.key(key, &self.data),
             Tab::Notebook => self.notebook.key(key, &self.data),
             Tab::Session => Effect::None,
         };
@@ -250,8 +248,8 @@ impl App {
             }
             Effect::WhoUses(_) if self.occupied() => self.say_busy(),
             Effect::WhoUses(path) => {
-                self.go(Tab::Map);
-                self.map.go(View::Uses);
+                self.go(Tab::Findings);
+                self.findings.uses = Some(UsesView::default());
                 self.data.impact = None;
                 let what = self.t("who uses this file", "quem usa este ficheiro");
                 return self.run(what.to_owned(), Job::Impact(path));

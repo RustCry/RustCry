@@ -1,6 +1,6 @@
 //! The Notebook page: what the person keeps about the project.
 
-use super::{Data, Effect, Purpose, Question, tools::ago};
+use super::{Data, Effect, Purpose, Question, coverage::ago};
 use crate::console::{
     draw::{Theme, paragraph, scrolled, wrap},
     worker::Job,

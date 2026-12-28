@@ -27,11 +27,9 @@ pub struct Theme {
 pub struct Signs {
     pub picked: &'static str,
     pub bullet: &'static str,
-    pub branch: &'static str,
     pub last: &'static str,
     pub rule: &'static str,
     pub bar: &'static str,
-    pub done: &'static str,
 }
 
 impl Theme {
@@ -98,21 +96,17 @@ impl Theme {
             Signs {
                 picked: ">",
                 bullet: "*",
-                branch: "|--",
                 last: "`--",
                 rule: "-",
                 bar: "#",
-                done: "+",
             }
         } else {
             Signs {
                 picked: ">",
                 bullet: "●",
-                branch: "├──",
                 last: "└──",
                 rule: "─",
                 bar: "■",
-                done: "✓",
             }
         }
     }

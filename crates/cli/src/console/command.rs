@@ -116,7 +116,7 @@ pub const COMMANDS: &[Spec] = &[
         "take a rejection back",
         "voltar atrás numa rejeição",
     ),
-    spec("map", "", "open the Map tab", "abrir a aba Mapa"),
+    spec("map", "", "open the Coverage tab", "abrir a aba Cobertura"),
     spec(
         "goal",
         "<text>",
@@ -160,7 +160,12 @@ pub const COMMANDS: &[Spec] = &[
         "work on another folder",
         "trabalhar noutra pasta",
     ),
-    spec("tools", "", "open the Tools tab", "abrir a aba Ferramentas"),
+    spec(
+        "tools",
+        "",
+        "open the Coverage tab",
+        "abrir a aba Cobertura",
+    ),
     spec(
         "install",
         "<name>",

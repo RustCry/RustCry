@@ -1036,7 +1036,7 @@ pub fn reason(text: &str) -> String {
             })
             .collect();
         return format!(
-            "nenhuma ferramenta está instalada; vê a aba Ferramentas e /install <nome> ({})",
+            "nenhuma ferramenta está instalada; vê a aba Cobertura e /install <nome> ({})",
             why.join("; ")
         );
     }
@@ -1184,7 +1184,7 @@ mod tests {
         for (english, expected) in [
             (
                 "no tool is installed; see `rustcry modules` and `rustcry modules install <name>` (gitleaks: its image is not here; osv: its data was never downloaded)",
-                "nenhuma ferramenta está instalada; vê a aba Ferramentas e /install <nome> (gitleaks: falta a imagem; osv: os dados nunca foram descarregados)",
+                "nenhuma ferramenta está instalada; vê a aba Cobertura e /install <nome> (gitleaks: falta a imagem; osv: os dados nunca foram descarregados)",
             ),
             (
                 "gitleaks has not been run",

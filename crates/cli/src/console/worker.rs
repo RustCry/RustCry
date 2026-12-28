@@ -1,6 +1,6 @@
 //! The engine work, on its own thread, so that the screen never freezes.
 
-use super::{pages::tools::ago_in, settings::Lang};
+use super::{pages::coverage::ago_in, settings::Lang};
 use rustcry_agent::Step;
 use rustcry_core::{path::RelPath, text::sanitize_short};
 use rustcry_engine::{

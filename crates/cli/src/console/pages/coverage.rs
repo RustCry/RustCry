@@ -1,8 +1,9 @@
-//! The Tools page: what there is to check with, and what this machine has.
+//! The Coverage page: what was looked at and what was not, with the tool
+//! that looks at each thing and what this machine has.
 
 use super::{Data, Effect, Question};
 use crate::console::{
-    draw::{Theme, paragraph, scrolled, wrap},
+    draw::{Theme, paragraph, scrolled},
     settings::Lang,
     worker::{Job, Tools},
 };
@@ -14,12 +15,15 @@ use ratatui::{
     text::{Line, Span},
     widgets::Paragraph,
 };
-use rustcry_core::text::{sanitize, sanitize_short};
+use rustcry_core::{
+    map::State,
+    text::{sanitize, sanitize_short},
+};
 use rustcry_engine::{ModuleInfo, ToolState};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Default)]
-pub struct ToolsPage {
+pub struct CoveragePage {
     picked: usize,
     from: usize,
     /// One tool in full.
@@ -71,7 +75,56 @@ fn state(module: &ModuleInfo, theme: Theme) -> Span<'static> {
     Span::styled(text.to_owned(), style)
 }
 
-impl ToolsPage {
+/// One line of the list: something to look at, and the tool that does.
+struct Row<'a> {
+    label: &'a str,
+    state: Option<State>,
+    reason: &'a str,
+    module: Option<&'a ModuleInfo>,
+}
+
+/// What can be looked at, in the order the map gives it; a tool the map does
+/// not speak of yet is still listed.
+fn rows(data: &Data) -> Vec<Row<'_>> {
+    let modules = data.tools.as_ref().map_or(&[][..], |t| &t.modules[..]);
+    let coverage = data.map.as_ref().map_or(&[][..], |m| &m.map.coverage[..]);
+    let mut used = vec![false; modules.len()];
+    let mut rows: Vec<Row<'_>> = coverage
+        .iter()
+        .map(|c| {
+            let at = (0..modules.len()).find(|&at| {
+                used.get(at) == Some(&false)
+                    && modules
+                        .get(at)
+                        .is_some_and(|m| m.capability == c.capability)
+            });
+            if let Some(used) = at.and_then(|at| used.get_mut(at)) {
+                *used = true;
+            }
+            Row {
+                label: &c.label,
+                state: Some(c.state),
+                reason: &c.reason,
+                module: at.and_then(|at| modules.get(at)),
+            }
+        })
+        .collect();
+    rows.extend(
+        modules
+            .iter()
+            .zip(used)
+            .filter(|(_, used)| !used)
+            .map(|(m, _)| Row {
+                label: &m.label,
+                state: None,
+                reason: "",
+                module: Some(m),
+            }),
+    );
+    rows
+}
+
+impl CoveragePage {
     pub fn step(&mut self, up: bool, by: usize, data: &Data) {
         if self.open {
             self.scroll = if up {
@@ -81,7 +134,7 @@ impl ToolsPage {
             };
             return;
         }
-        let count = data.tools.as_ref().map_or(0, |t| t.modules.len());
+        let count = rows(data).len();
         self.picked = if up {
             self.picked.saturating_sub(by)
         } else {
@@ -96,14 +149,16 @@ impl ToolsPage {
             KeyCode::Down => self.step(false, 1, data),
             KeyCode::PageUp => self.step(true, 5, data),
             KeyCode::PageDown => self.step(false, 5, data),
+            KeyCode::Home => self.step(true, usize::MAX, data),
+            KeyCode::End => self.step(false, usize::MAX, data),
             KeyCode::Esc | KeyCode::Backspace if self.open => self.open = false,
             KeyCode::Esc => return Effect::Leave,
             _ => {}
         }
-        let module = data.tools.as_ref().and_then(|t| {
-            t.modules
-                .get(self.picked.min(t.modules.len().saturating_sub(1)))
-        });
+        let listed = rows(data);
+        let module = listed
+            .get(self.picked.min(listed.len().saturating_sub(1)))
+            .and_then(|row| row.module);
         let Some(module) = module else {
             return Effect::None;
         };
@@ -139,43 +194,33 @@ impl ToolsPage {
             frame.render_widget(Paragraph::new(lines), area);
             return;
         };
-        self.picked = self.picked.min(tools.modules.len().saturating_sub(1));
+        let listed = rows(data);
+        self.picked = self.picked.min(listed.len().saturating_sub(1));
         if self.open
-            && let Some(module) = tools.modules.get(self.picked)
+            && let Some(module) = listed.get(self.picked).and_then(|row| row.module)
         {
             let lines = one(module, tools, theme, width);
             scrolled(frame, area, lines, None, &mut self.scroll);
             return;
         }
-        let longest = tools
-            .modules
+        let longest = listed
             .iter()
-            .map(|m| Span::raw(sanitize(theme.known(&m.label))).width())
+            .map(|r| Span::raw(sanitize(theme.known(r.label))).width())
             .max()
             .unwrap_or(0)
             .max(20);
         let column = longest + 2;
-        // The mark, the name, the state and the last run take the rest.
-        let wide = width >= column + 2 + 12 + 15 + 22;
-        let mut lines: Vec<Line<'static>> = Vec::new();
+        // The mark, the state, the tool, when and how many take the rest.
+        let wide = width >= 2 + 13 + column + 12 + 14 + 7;
+        let mut lines: Vec<Line<'static>> = vec![Line::styled(
+            theme.t("WHAT WAS LOOKED AT", "O QUE FOI VISTO").to_owned(),
+            theme.title(),
+        )];
         let mut focus = None;
-        if wide {
-            lines.push(Line::styled(
-                format!(
-                    "  {:<12}{:<column$}{:<15}{}",
-                    theme.t("Tool", "Ferramenta"),
-                    theme.t("What it is for", "Serve para"),
-                    theme.t("State", "Estado"),
-                    theme.t("Last run", "Última vez")
-                ),
-                theme.dim(),
-            ));
-            lines.push(Line::raw(""));
-        }
-        for (at, module) in tools.modules.iter().enumerate() {
+        for (at, row) in listed.iter().enumerate() {
             let here = at == self.picked;
             let first = lines.len();
-            let row = if here {
+            let style = if here {
                 theme.colours.row()
             } else {
                 Style::new()
@@ -188,47 +233,126 @@ impl ToolsPage {
                 },
                 theme.strong(),
             );
-            let last = tools
-                .runs
-                .iter()
-                .find(|r| r.module == module.name)
-                .map(|r| format!("{}{}", ago(r.at, theme), how(r.ended, theme)))
-                .unwrap_or_default();
-            let name = sanitize_short(&module.name, 11);
-            let label = sanitize(theme.known(&module.label));
-            let status = state(module, theme);
+            let (word, colour) = match row.state {
+                Some(State::Complete) => (theme.t("done", "feito"), theme.colours.green()),
+                Some(State::Partial) => (theme.t("in part", "em parte"), theme.colours.yellow()),
+                Some(State::NotRun) => (theme.t("not done", "por fazer"), theme.colours.red()),
+                Some(State::Unavailable) => (theme.t("not possible", "sem como"), theme.dim()),
+                None => ("", theme.dim()),
+            };
+            let label = sanitize(theme.known(row.label));
+            let name = row
+                .module
+                .map_or_else(String::new, |m| sanitize_short(&m.name, 11));
+            let (when, found) = row.module.map_or_else(Default::default, |m| {
+                let last = tools.runs.iter().find(|r| r.module == m.name);
+                let when = if !m.installed {
+                    state(m, theme).content.into_owned()
+                } else {
+                    last.map(|r| format!("{}{}", ago(r.at, theme), how(r.ended, theme)))
+                        .unwrap_or_default()
+                };
+                // The structure reader does not look for flaws.
+                let found = last
+                    .filter(|_| m.capability != "structure")
+                    .and(data.report.as_ref())
+                    .map(|report| {
+                        report
+                            .findings
+                            .iter()
+                            .filter(|f| f.finding.module == m.name)
+                            .filter(|f| f.rejected.is_none() && !f.stale)
+                            .count()
+                            .to_string()
+                    })
+                    .unwrap_or_default();
+                (when, found)
+            });
+            let state_word = Span::styled(format!("{word:<13}"), colour);
             if wide {
-                let pad = 15_usize.saturating_sub(status.width());
+                let pad = column.saturating_sub(Span::raw(label.as_str()).width());
                 lines.push(
                     Line::from(vec![
                         mark,
-                        Span::styled(format!("{name:<12}"), theme.title()),
-                        Span::raw(format!("{label:<column$}")),
-                        status,
+                        state_word,
+                        Span::styled(label, theme.title()),
                         Span::raw(" ".repeat(pad)),
-                        Span::styled(last, theme.dim()),
+                        Span::raw(format!("{name:<12}")),
+                        Span::styled(format!("{when:<14}{found:>5}"), theme.dim()),
                     ])
-                    .style(row),
+                    .style(style),
                 );
             } else {
                 lines.push(
-                    Line::from(vec![
-                        mark,
-                        Span::styled(format!("{name:<12}"), theme.title()),
-                        status,
-                        Span::styled(format!("  {last}"), theme.dim()),
-                    ])
-                    .style(row),
+                    Line::from(vec![mark, state_word, Span::styled(label, theme.title())])
+                        .style(style),
                 );
+                let under = [name, when, found]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("  ");
+                if !under.is_empty() {
+                    lines.extend(
+                        paragraph(&under, 4, width, theme.dim())
+                            .into_iter()
+                            .map(|l| l.style(style)),
+                    );
+                }
+            }
+            if row.state != Some(State::Complete) && !row.reason.is_empty() {
                 lines.extend(
-                    wrap(&format!("    {label}"), width)
+                    paragraph(&theme.reason(row.reason), 4, width, theme.dim())
                         .into_iter()
-                        .map(|l| Line::styled(l, theme.dim()).style(row)),
+                        .map(|l| l.style(style)),
                 );
             }
             if here {
-                focus = Some(first..lines.len());
+                focus = Some(if at == 0 { 0 } else { first }..lines.len());
             }
+        }
+        let start = lines.len();
+        lines.push(Line::raw(""));
+        if let Some(status) = &data.status {
+            let text = if !status.ai_looked {
+                theme
+                    .t(
+                        "AI: has not read this project. Type /audit in the Session tab.",
+                        "IA: ainda não leu este projeto. Escreve /audit na aba Conversa.",
+                    )
+                    .to_owned()
+            } else if status.routes == 0 {
+                theme
+                    .t(
+                        "AI: has read part of the project.",
+                        "IA: já leu parte do projeto.",
+                    )
+                    .to_owned()
+            } else {
+                format!(
+                    "{} {} {} {} {}",
+                    theme.t("AI: read", "IA: leu"),
+                    status.routes.saturating_sub(status.unread),
+                    theme.t("of", "de"),
+                    status.routes,
+                    theme.t(
+                        "files that answer requests.",
+                        "ficheiros que respondem a pedidos."
+                    )
+                )
+            };
+            lines.extend(paragraph(&text, 0, width, Style::new()));
+        }
+        if let Some(map) = &data.map {
+            let files: u64 = map.map.areas.iter().map(|a| a.files).sum();
+            let text = format!(
+                "{} {files} {} {} {}.",
+                theme.t("The project has", "O projeto tem"),
+                theme.t("files of its own in", "ficheiros seus em"),
+                map.map.areas.len(),
+                theme.t("places", "sítios")
+            );
+            lines.extend(paragraph(&text, 0, width, Style::new()));
         }
         lines.push(Line::raw(""));
         lines.push(Line::styled(
@@ -280,6 +404,10 @@ impl ToolsPage {
             ),
             theme.dim(),
         ));
+        if self.picked + 1 >= listed.len() {
+            // What is said after the last one is reached with it.
+            focus = focus.map(|f| f.start.min(start)..lines.len());
+        }
         scrolled(frame, area, lines, focus, &mut self.from);
     }
 }

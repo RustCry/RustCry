@@ -1,7 +1,7 @@
 //! The Findings page: a list moved through with the arrows, and one finding in
 //! full.
 
-use super::{Data, Effect, Numbers, Purpose, counts};
+use super::{Data, Effect, Numbers, Purpose, counts, uses::UsesView};
 use crate::console::{
     draw::{Theme, middle, paragraph, scrolled, wrap},
     worker::Job,
@@ -115,7 +115,7 @@ pub fn unseen(report: &Report, theme: Theme, width: usize) -> Vec<Line<'static>>
             "Por ver, ou visto só em parte:"
         ),
         partly.join(", "),
-        theme.t("Why: the Map tab, view 4.", "Porquê: aba Mapa, vista 4.")
+        theme.t("Why: the Coverage tab.", "Porquê: aba Cobertura.")
     );
     paragraph(&text, 0, width, theme.colours.yellow())
 }
@@ -254,11 +254,14 @@ pub struct FindingsPage {
     /// The id of the finding shown in full.
     pub open: Option<String>,
     scroll: usize,
+    /// Who uses a file, over the list or the finding.
+    pub uses: Option<UsesView>,
 }
 
 impl FindingsPage {
     pub fn show(&mut self, id: String) {
         self.open = Some(id);
+        self.uses = None;
         self.scroll = 0;
     }
 
@@ -268,6 +271,10 @@ impl FindingsPage {
 
     /// Scrolls a finding in full, or moves through the list.
     pub fn step(&mut self, up: bool, by: usize, data: &Data) {
+        if let Some(uses) = &mut self.uses {
+            uses.step(up, by);
+            return;
+        }
         if self.open.is_some() {
             self.scroll = if up {
                 self.scroll.saturating_sub(by)
@@ -300,6 +307,13 @@ impl FindingsPage {
     }
 
     pub fn key(&mut self, key: KeyEvent, data: &Data) -> Effect {
+        if let Some(uses) = &mut self.uses {
+            if matches!(key.code, KeyCode::Esc | KeyCode::Backspace) {
+                self.uses = None;
+                return Effect::None;
+            }
+            return uses.key(key);
+        }
         match key.code {
             KeyCode::Up => self.step(true, 1, data),
             KeyCode::Down => self.step(false, 1, data),
@@ -377,6 +391,10 @@ impl FindingsPage {
     ) {
         let width = usize::from(area.width.saturating_sub(3));
         let waiting = data.waiting(theme);
+        if let Some(uses) = &mut self.uses {
+            uses.draw(frame, area, data, numbers, theme);
+            return;
+        }
         let Some(report) = &data.report else {
             let text = if data.unchecked {
                 theme.t(

@@ -92,22 +92,7 @@ pub const FINDINGS: &[Key] = &[
     ("Esc", "back", "voltar"),
 ];
 
-pub const MAP: &[Key] = &[
-    (
-        "1 2 3 4",
-        "routes, folders, who uses, what was seen",
-        "rotas, pastas, quem usa, o que foi visto",
-    ),
-    ("↑ ↓", "move or scroll", "escolher ou deslocar"),
-    (
-        "Enter",
-        "open the finding or the file",
-        "abrir a falha ou o ficheiro",
-    ),
-    ("Esc", "back", "voltar"),
-];
-
-pub const TOOLS: &[Key] = &[
+pub const COVERAGE: &[Key] = &[
     ("↑ ↓", "move", "escolher"),
     ("Enter", "all about a tool", "tudo sobre a ferramenta"),
     ("i", "install it (asks first)", "instalar (pergunta antes)"),

@@ -237,13 +237,7 @@ fn words(screen: &str) -> Vec<&str> {
 #[test]
 fn the_arrows_go_through_the_tabs_only_with_an_empty_box() {
     let mut app = full(Lang::En);
-    let order = [
-        Tab::Findings,
-        Tab::Map,
-        Tab::Tools,
-        Tab::Notebook,
-        Tab::Session,
-    ];
+    let order = [Tab::Findings, Tab::Coverage, Tab::Notebook, Tab::Session];
     for tab in order {
         press(&mut app, KeyCode::Right);
         assert_eq!(app.tab, tab);
@@ -251,7 +245,7 @@ fn the_arrows_go_through_the_tabs_only_with_an_empty_box() {
     press(&mut app, KeyCode::Left);
     assert_eq!(app.tab, Tab::Notebook);
     press(&mut app, KeyCode::BackTab);
-    assert_eq!(app.tab, Tab::Tools);
+    assert_eq!(app.tab, Tab::Coverage);
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.tab, Tab::Session);
@@ -356,34 +350,11 @@ fn a_finding_is_opened_read_and_rejected_with_a_reason() {
 }
 
 #[test]
-fn the_map_shows_the_same_flaws_four_ways() {
+fn who_uses_a_file_is_answered_without_leaving_the_findings() {
     let mut app = full(Lang::En);
-    app.go(Tab::Map);
-    let routes = screen(&mut app, 100, 30);
-    for part in [
-        "GET /run",
-        "shop/app.py:12",
-        "reported in the same file",
-        "Debug mode is on",
-        "does not prove",
-    ] {
-        assert!(routes.contains(part), "{part}: {routes}");
-    }
-    keys(&mut app, "2");
-    let folders = screen(&mut app, 100, 30);
-    for part in [
-        "shop/",
-        "app.py",
-        "1 HIGH",
-        "1 MEDIUM",
-        "not that it is safe",
-    ] {
-        assert!(folders.contains(part), "{part}: {folders}");
-    }
-    keys(&mut app, "3");
-    let files = screen(&mut app, 100, 30);
-    assert!(files.contains("Pick a file"), "{files}");
-    let Action::Start(Job::Impact(path), _) = press(&mut app, KeyCode::Enter) else {
+    app.go(Tab::Findings);
+    screen(&mut app, 100, 30);
+    let Action::Start(Job::Impact(path), _) = press(&mut app, KeyCode::Char('u')) else {
         panic!("no job");
     };
     app.receive(Message::Done(Box::new(Outcome {
@@ -420,29 +391,34 @@ fn the_map_shows_the_same_flaws_four_ways() {
         assert!(uses.contains(part), "{part}: {uses}");
     }
     press(&mut app, KeyCode::Esc);
-    assert!(app.data.impact.is_none() && app.tab == Tab::Map);
-    keys(&mut app, "4");
-    let seen = screen(&mut app, 100, 30);
-    assert!(
-        seen.contains("not done") && seen.contains("12 files"),
-        "{seen}"
-    );
-    // Enter on a flaw of the first view opens it.
-    keys(&mut app, "1");
-    press(&mut app, KeyCode::Enter);
-    assert_eq!(app.tab, Tab::Findings);
-    assert!(app.findings.open.is_some());
+    assert!(app.findings.uses.is_none() && app.tab == Tab::Findings);
+}
+
+#[test]
+fn coverage_says_what_was_looked_at_and_with_what() {
+    let mut app = full(Lang::En);
+    app.go(Tab::Coverage);
+    let shown = screen(&mut app, 100, 40);
+    for part in [
+        "not done",
+        "Known flaws in libraries",
+        "opengrep",
+        "not installed",
+        "12 files",
+    ] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
 }
 
 #[test]
 fn a_tool_is_looked_at_and_installed_only_after_yes() {
     let mut app = full(Lang::En);
-    app.go(Tab::Tools);
+    app.go(Tab::Coverage);
     let shown = screen(&mut app, 100, 30);
     for part in ["opengrep", "osv", "not installed", "This computer"] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
-    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::End);
     press(&mut app, KeyCode::Enter);
     assert!(screen(&mut app, 100, 30).contains("registry.example.com"));
     keys(&mut app, "i");
@@ -519,8 +495,8 @@ fn an_action_asked_for_while_reading_runs_right_after() {
 #[test]
 fn a_page_that_cannot_be_read_says_so_once() {
     let mut app = App::new("/projects/shop".into(), settings(Lang::En), None);
-    app.go(Tab::Tools);
-    assert!(matches!(app.next(), Action::Start(Job::Tools, _)));
+    app.go(Tab::Notebook);
+    assert!(matches!(app.next(), Action::Start(Job::Notebook, _)));
     app.receive(Message::Done(Box::new(Outcome {
         error: Some("cannot read the tools".into()),
         ..Outcome::default()
@@ -530,7 +506,7 @@ fn a_page_that_cannot_be_read_says_so_once() {
     // Coming back tries again.
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Left);
-    assert!(matches!(app.next(), Action::Start(Job::Tools, _)));
+    assert!(matches!(app.next(), Action::Start(Job::Notebook, _)));
 }
 
 #[test]
@@ -608,9 +584,9 @@ fn nothing_is_lost_or_stopped_while_work_runs() {
     assert!(!stop.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(app.tab, Tab::Session);
     // Nothing is asked that could not be done.
-    app.go(Tab::Tools);
+    app.go(Tab::Coverage);
     screen(&mut app, 100, 30);
-    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::End);
     keys(&mut app, "i");
     assert!(app.ask.is_none());
     assert!(screen(&mut app, 100, 30).contains("Busy"));
@@ -677,31 +653,6 @@ fn the_last_line_can_be_left_without_keys() {
     assert!(!shown.contains("? help"), "{shown}");
 }
 
-/// Two addresses in one file: each flaw of the file is drawn once, under
-/// neither of them.
-#[test]
-fn a_flaw_is_not_drawn_under_an_address() {
-    let mut app = full(Lang::En);
-    app.data.report = Some(report(vec![
-        listed(1, Severity::Info, "GET /run", "shop/app.py", 3),
-        listed(2, Severity::Info, "POST /save", "shop/app.py", 9),
-        listed(3, Severity::High, "Made-up flaw", "shop/app.py", 20),
-        listed(4, Severity::Info, "GET /alive", "shop/health.py", 1),
-    ]));
-    app.go(Tab::Map);
-    let shown = screen(&mut app, 100, 40);
-    assert_eq!(shown.matches("Made-up flaw").count(), 1, "{shown}");
-    let at = |part: &str| {
-        shown
-            .find(part)
-            .unwrap_or_else(|| panic!("{part}: {shown}"))
-    };
-    assert!(at("GET /run") < at("POST /save"));
-    assert!(at("POST /save") < at("reported in the same file"));
-    assert!(at("reported in the same file") < at("Made-up flaw"));
-    assert!(at("GET /alive") < at("nothing reported in this file"));
-}
-
 #[test]
 fn a_check_stopped_half_way_reads_the_pages_again() {
     let mut app = App::new("/projects/shop".into(), settings(Lang::En), None);
@@ -745,16 +696,13 @@ fn a_settings_file_that_cannot_be_used_is_set_aside_and_not_lost() {
 }
 
 #[test]
-fn an_empty_map_does_not_say_there_is_no_flaw_when_not_all_was_looked_at() {
+fn an_empty_list_does_not_say_there_is_no_flaw_when_not_all_was_looked_at() {
     let mut app = App::new("/projects/shop".into(), settings(Lang::En), None);
     app.data.report = Some(report(Vec::new()));
-    app.go(Tab::Map);
-    for view in ["1", "2", "3"] {
-        keys(&mut app, view);
-        let shown = screen(&mut app, 100, 30);
-        assert!(!shown.contains("No flaw is left"), "{shown}");
-        assert!(shown.contains("Not looked at"), "{view}: {shown}");
-    }
+    app.go(Tab::Findings);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("only covers what was looked at"), "{shown}");
+    assert!(shown.contains("Not looked at"), "{shown}");
 }
 
 #[test]
@@ -848,7 +796,7 @@ fn status_tools_distinguishes_podman_not_answering_from_podman_missing() {
         (Lang::Pt, "em falta", "não responde"),
     ] {
         let mut app = App::new("/projects/shop".into(), settings(lang), None);
-        app.go(Tab::Tools);
+        app.go(Tab::Coverage);
         for (state, expected, other) in [
             (ToolState::NotAnswering, unresponsive, missing),
             (ToolState::NotFound, missing, unresponsive),

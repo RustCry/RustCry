@@ -4,7 +4,7 @@
 const HERE: &[(&str, &str)] = &[
     (
         "`rustcry modules` and `rustcry modules install <name>`",
-        "the Tools tab and /install <name>",
+        "the Coverage tab and /install <name>",
     ),
     (
         "has not been run: rustcry check",
