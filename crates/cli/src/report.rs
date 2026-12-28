@@ -144,7 +144,24 @@ fn one(out: &mut String, t: Pick, number: usize, item: &Listed, explain: Option<
         code(&finding.rule)
     );
     let _ = writeln!(out, "- id: {}", code(&item.id));
-    if let Some(message) = &finding.message {
+    if let Some(said) = rustcry_engine::said(finding) {
+        let sure = match said.confidence {
+            "high" => t("high", "alta"),
+            "medium" => t("medium", "média"),
+            _ => t("low", "baixa"),
+        };
+        for (title, text) in [
+            (
+                t("What someone could do", "O que se pode fazer com isto"),
+                said.impact,
+            ),
+            (t("How to confirm", "Como confirmar"), said.confirm),
+            (t("What to change", "O que mudar"), said.change),
+            (t("Certainty of the AI", "Certeza da IA"), sure),
+        ] {
+            let _ = writeln!(out, "\n**{title}.** {}", plain(text));
+        }
+    } else if let Some(message) = &finding.message {
         let _ = writeln!(out, "\n{}", plain(message));
     }
     if let Some(explain) = explain {

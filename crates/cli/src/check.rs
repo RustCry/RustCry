@@ -96,8 +96,17 @@ pub fn decide(
 pub(crate) fn detail_text(detail: &Detail) -> String {
     let mut out = String::new();
     write_finding(&mut out, &detail.finding, detail.same_cause.len());
-    if let Some(message) = &detail.finding.finding.message {
-        // Writing to a String cannot fail.
+    // Writing to a String cannot fail.
+    if let Some(said) = rustcry_engine::said(&detail.finding.finding) {
+        for (part, text) in [
+            ("What someone could do", said.impact),
+            ("To confirm", said.confirm),
+            ("What to change", said.change),
+            ("Certainty of the AI", said.confidence),
+        ] {
+            let _ = writeln!(out, "\n{part}: {}", sanitize(text));
+        }
+    } else if let Some(message) = &detail.finding.finding.message {
         let _ = writeln!(out, "\nIn full: {}", sanitize(message));
     }
     if let Some(e) = &detail.explanation {
@@ -173,7 +182,8 @@ fn write_finding(out: &mut String, item: &Listed, others: usize) {
         },
         sanitize(&f.rule)
     );
-    if let Some(message) = &f.message {
+    let said = rustcry_engine::said(f).map(|said| said.impact);
+    if let Some(message) = said.or(f.message.as_deref()) {
         let _ = writeln!(out, "         {}", sanitize_short(message, 160));
     }
     if let Some(opinion) = &item.opinion {

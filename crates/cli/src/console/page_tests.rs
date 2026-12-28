@@ -757,3 +757,28 @@ fn an_empty_map_does_not_say_there_is_no_flaw_when_not_all_was_looked_at() {
         assert!(shown.contains("Not looked at"), "{view}: {shown}");
     }
 }
+
+#[test]
+fn a_suspicion_of_the_ai_goes_back_to_the_ai_and_not_to_a_tool() {
+    let mut app = full(Lang::En);
+    let mut flaw = listed(9, Severity::High, "Any row can be read", "shop/app.py", 7);
+    flaw.finding.module = rustcry_engine::AI_MODULE.to_owned();
+    flaw.finding.message = Some("read another row\nask for one\ncompare the owner\nlow".into());
+    app.receive(Message::Done(Box::new(Outcome {
+        report: Some(report(vec![flaw])),
+        ..Outcome::default()
+    })));
+    app.go(Tab::Findings);
+    screen(&mut app, 100, 40);
+    press(&mut app, KeyCode::Enter);
+    let shown = screen(&mut app, 100, 40);
+    assert!(shown.contains("compare the owner"), "{shown}");
+
+    // Nothing leaves before the person says so, and no tool is run.
+    assert!(matches!(
+        press(&mut app, KeyCode::Char('2')),
+        Action::Nothing
+    ));
+    assert_eq!(app.tab, Tab::Session);
+    assert!(app.ask.is_some());
+}

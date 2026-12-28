@@ -608,6 +608,20 @@ impl App {
                 self.go(Tab::Findings);
                 self.findings.show(id);
             }
+            Effect::LookAgain(..) if self.occupied() => self.say_busy(),
+            Effect::LookAgain(id, place) => {
+                self.go(Tab::Session);
+                let question = format!(
+                    "{} {id} ({place}). {}",
+                    self.t("Look again at the suspicion", "Volta a ver a suspeita"),
+                    self.t(
+                        "Read the code as it is now: is it still there, and what shows it?",
+                        "Lê o código como está agora: continua lá, e o que o mostra?"
+                    )
+                );
+                self.session.say(Tone::Typed, &question);
+                return self.question(question);
+            }
             Effect::WhoUses(_) if self.occupied() => self.say_busy(),
             Effect::WhoUses(path) => {
                 self.go(Tab::Map);
@@ -959,6 +973,19 @@ impl App {
     fn thinking(&self) -> String {
         self.t("the AI is thinking", "a IA está a pensar")
             .to_owned()
+    }
+
+    /// Puts a question to the AI, warning first what leaves the machine.
+    fn question(&mut self, question: String) -> Action {
+        if self.consented.contains(&self.folder) {
+            return self.ask_ai(question);
+        }
+        self.warn_before_sending();
+        self.ask = Some(Ask {
+            question: Question::Send(question),
+            yes: false,
+        });
+        Action::Nothing
     }
 
     fn ask_ai(&mut self, question: String) -> Action {
@@ -1333,16 +1360,7 @@ impl App {
                 }
                 self.session.say(Tone::Quiet, &text);
             }
-            Command::Ask(question) => {
-                if self.consented.contains(&self.folder) {
-                    return self.ask_ai(question);
-                }
-                self.warn_before_sending();
-                self.ask = Some(Ask {
-                    question: Question::Send(question),
-                    yes: false,
-                });
-            }
+            Command::Ask(question) => return self.question(question),
             Command::Quit => return self.leave(),
             Command::Folder(path) => self.change_folder(&path),
             Command::Findings => {

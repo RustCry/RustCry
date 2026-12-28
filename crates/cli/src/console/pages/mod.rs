@@ -119,6 +119,8 @@ pub enum Effect {
     Ask(Question),
     /// Show this finding on the Findings page.
     Finding(String),
+    /// Ask the AI to look again at what it suspected: its id and where it is.
+    LookAgain(String, String),
     /// Show which files use this one.
     WhoUses(RelPath),
     /// Back to the session.

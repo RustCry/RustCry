@@ -279,8 +279,13 @@ pub struct Decision {
     pub channel: Channel,
 }
 
-/// The words that tell a result from others in the same place.
+/// The words that tell a result from others in the same place. Those of an AI
+/// change each time it says the same thing, so they tell nothing: one kind of
+/// flaw on one line is one suspicion.
 pub fn detail(finding: &Finding) -> &str {
+    if finding.module == "ai" {
+        return "";
+    }
     finding.message.as_deref().unwrap_or(&finding.title)
 }
 

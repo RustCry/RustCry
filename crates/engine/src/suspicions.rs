@@ -21,7 +21,7 @@ pub const AI_MODULE: &str = "ai";
 const TITLE_CHARS: usize = 120;
 /// The module that finds the addresses a program answers.
 const ROUTES: &str = "noir";
-const TEXT_CHARS: usize = 600;
+const TEXT_CHARS: usize = 1500;
 
 /// How sure the AI says it is. It is not how grave the flaw would be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,10 +68,48 @@ pub struct Suspicion<'a> {
     pub confidence: Confidence,
 }
 
-/// One line of at most `most` characters, with credentials taken out.
+/// The parts of what the AI said about a suspicion, one to a line of its
+/// message, so that each screen heads them in the language of the person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Said<'a> {
+    /// What someone could do with it.
+    pub impact: &'a str,
+    /// How the person can tell whether it is so.
+    pub confirm: &'a str,
+    /// What the person can change.
+    pub change: &'a str,
+    /// `low`, `medium` or `high`.
+    pub confidence: &'a str,
+}
+
+/// The parts of a suspicion. Nothing for what a tool reported.
+pub fn said(finding: &Finding) -> Option<Said<'_>> {
+    if finding.module != AI_MODULE {
+        return None;
+    }
+    let mut lines = finding.message.as_deref()?.split('\n');
+    let said = Said {
+        impact: lines.next()?,
+        confirm: lines.next()?,
+        change: lines.next()?,
+        confidence: lines.next()?,
+    };
+    lines.next().is_none().then_some(said)
+}
+
+/// One line of at most `most` characters, with credentials taken out. What did
+/// not fit is marked as cut.
 pub(crate) fn tidy(text: &str, most: usize) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    redact_prose(&line).chars().take(most).collect()
+    let line = redact_prose(&line);
+    match line.char_indices().nth(most) {
+        Some(_) => line
+            .chars()
+            .take(most.saturating_sub(1))
+            .chain(['…'])
+            .collect(),
+        None => line,
+    }
 }
 
 impl Engine {
@@ -162,8 +200,7 @@ impl Engine {
                 path: suspicion.file.clone(),
                 line: Some(suspicion.line),
                 message: Some(format!(
-                    "What someone could do: {impact} To confirm: {confirm} What to change: {change} \
-                     Certainty of the AI: {}.",
+                    "{impact}\n{confirm}\n{change}\n{}",
                     suspicion.confidence.as_str()
                 )),
             },

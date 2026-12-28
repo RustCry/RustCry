@@ -45,7 +45,7 @@ pub use rustcry_modules::Source;
 pub use rustcry_modules::{Explain, Passport};
 pub use rustcry_store::{Message, Talk};
 pub use status::{Described, NextStep, Status};
-pub use suspicions::{AI_MODULE, Confidence, Suspicion};
+pub use suspicions::{AI_MODULE, Confidence, Said, Suspicion, said};
 pub use watch::{Progress, Watch};
 
 use std::path::{Path, PathBuf};

@@ -19,7 +19,7 @@ use rustcry_core::{
     map::State,
     text::{sanitize, sanitize_short},
 };
-use rustcry_engine::{HIDDEN, HIDDEN_CHANGED, Listed, Reading, Report};
+use rustcry_engine::{AI_MODULE, HIDDEN, HIDDEN_CHANGED, Listed, Reading, Report};
 
 /// How far one page key moves.
 const JUMP: usize = 5;
@@ -239,6 +239,10 @@ impl FindingsPage {
             return match key.code {
                 KeyCode::Char('1' | 'r') => reject(f),
                 KeyCode::Char('2' | 'u') => {
+                    // No tool reported what the AI suspects: only it can look again.
+                    if f.finding.module == AI_MODULE {
+                        return Effect::LookAgain(f.id.clone(), place(f, usize::from(u16::MAX)));
+                    }
                     let module = f.finding.module.clone();
                     let what = format!("check {module}");
                     Effect::Start(Job::Check(Some(module)), what)
@@ -492,10 +496,17 @@ impl FindingsPage {
                     "1  Não é um problema (pede o motivo)",
                 )
             },
-            theme.t(
-                "2  Check again with this tool",
-                "2  Verificar outra vez com esta ferramenta",
-            ),
+            if f.finding.module == AI_MODULE {
+                theme.t(
+                    "2  Ask the AI to look at it again",
+                    "2  Pedir à IA que volte a ver",
+                )
+            } else {
+                theme.t(
+                    "2  Check again with this tool",
+                    "2  Verificar outra vez com esta ferramenta",
+                )
+            },
             theme.t("3  Which files use this one", "3  Que ficheiros usam este"),
         ];
         let [text, below] =
@@ -619,20 +630,39 @@ impl FindingsPage {
                 }
             },
         }
-        // A tool that gives its message as the title is not repeated.
-        if let Some(message) = f
+        if let Some(said) = rustcry_engine::said(&f.finding) {
+            let sure = match said.confidence {
+                "high" => theme.t("high", "alta"),
+                "medium" => theme.t("medium", "média"),
+                _ => theme.t("low", "baixa"),
+            };
+            for (title, text) in [
+                (
+                    theme.t("What someone could do", "O que se pode fazer com isto"),
+                    said.impact,
+                ),
+                (theme.t("How to confirm", "Como confirmar"), said.confirm),
+                (theme.t("What to change", "O que mudar"), said.change),
+                (theme.t("Certainty of the AI", "Certeza da IA"), sure),
+            ] {
+                lines.push(Line::raw(""));
+                lines.push(Line::styled(title.to_owned(), theme.title()));
+                lines.extend(paragraph(&sanitize(text), 2, width, Style::new()));
+            }
+        } else if let Some(message) = f
             .finding
             .message
             .as_ref()
+            // A tool that gives its message as the title is not repeated.
             .filter(|m| **m != f.finding.title)
         {
             lines.push(Line::raw(""));
-            lines.extend(paragraph(
-                &theme.said(message).chars().take(800).collect::<String>(),
-                0,
-                width,
-                Style::new(),
-            ));
+            let said = theme.said(message);
+            let mut shown: String = said.chars().take(800).collect();
+            if shown.len() < said.len() {
+                shown.push('…');
+            }
+            lines.extend(paragraph(&shown, 0, width, Style::new()));
         }
         if let Some(explanation) = detail.and_then(|d| d.explanation.as_ref()) {
             let parts = [
