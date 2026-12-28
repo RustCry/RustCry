@@ -5,7 +5,7 @@ use rustcry_agent::Step;
 use rustcry_core::{path::RelPath, text::sanitize_short};
 use rustcry_engine::{
     Channel, Engine, EngineError, Excerpt, Explain, Impact, Kind, LastRun, Machine, MapView,
-    ModuleInfo, NewNote, Progress, Report, Resume, Talk, Verdict, Watch,
+    ModuleInfo, NewNote, Progress, Report, Resume, Status, Talk, Verdict, Watch,
 };
 use std::{
     panic::{self, AssertUnwindSafe},
@@ -25,6 +25,8 @@ pub enum Job {
     Map,
     Tools,
     Notebook,
+    /// How much of the project an AI read.
+    Seen,
     /// What a page of one finding needs.
     Detail {
         id: String,
@@ -122,6 +124,7 @@ impl Job {
         matches!(
             self,
             Self::Findings
+                | Self::Seen
                 | Self::Map
                 | Self::Tools
                 | Self::Notebook
@@ -184,6 +187,7 @@ pub struct Outcome {
     pub map: Option<MapView>,
     pub tools: Option<Tools>,
     pub notebook: Option<Resume>,
+    pub status: Option<Status>,
     /// A download to ask about.
     pub offer: Option<String>,
     /// What the AI answered.
@@ -302,6 +306,10 @@ fn run(
 ) -> Result<Outcome, EngineError> {
     Ok(match job {
         Job::Findings => remembered(engine, folder)?,
+        Job::Seen => Outcome {
+            status: Some(engine.status(folder)?),
+            ..Outcome::default()
+        },
         Job::Map => Outcome {
             map: Some(engine.map(folder)?),
             ..Outcome::default()

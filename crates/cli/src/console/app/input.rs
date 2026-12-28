@@ -220,17 +220,31 @@ impl App {
                 self.go(Tab::Findings);
                 self.findings.show(id);
             }
-            Effect::LookAgain(..) if self.occupied() => self.say_busy(),
-            Effect::LookAgain(id, place) => {
+            Effect::AskAbout { .. } if self.occupied() => self.say_busy(),
+            Effect::AskAbout {
+                id,
+                place,
+                suspicion,
+            } => {
                 self.go(Tab::Session);
-                let question = format!(
-                    "{} {id} ({place}). {}",
-                    self.t("Look again at the suspicion", "Volta a ver a suspeita"),
-                    self.t(
-                        "Read the code as it is now: is it still there, and what shows it?",
-                        "Lê o código como está agora: continua lá, e o que o mostra?"
+                let (ask, what) = if suspicion {
+                    (
+                        self.t("Look again at the suspicion", "Volta a ver a suspeita"),
+                        self.t(
+                            "Read the code as it is now: is it still there, and what shows it?",
+                            "Lê o código como está agora: continua lá, e o que o mostra?",
+                        ),
                     )
-                );
+                } else {
+                    (
+                        self.t("Look at the finding", "Vê a falha"),
+                        self.t(
+                            "Read the code: is it real, what shows it, and what should change?",
+                            "Lê o código: é real, o que o mostra e o que se deve mudar?",
+                        ),
+                    )
+                };
+                let question = format!("{ask} {id} ({place}). {what}");
                 self.session.say(Tone::Typed, &question);
                 return self.question(question);
             }

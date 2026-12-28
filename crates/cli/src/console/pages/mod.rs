@@ -11,7 +11,7 @@ use super::{
     worker::{Detail, Job, Tools},
 };
 use rustcry_core::{finding::Severity, path::RelPath};
-use rustcry_engine::{Impact, Kind, MapView, Report, Resume};
+use rustcry_engine::{Impact, Kind, MapView, Report, Resume, Status};
 use std::sync::mpsc;
 
 /// What the pages have to show. Each part is read once and kept until
@@ -26,6 +26,8 @@ pub struct Data {
     pub notebook: Option<Resume>,
     pub detail: Option<Detail>,
     pub impact: Option<(RelPath, Impact)>,
+    /// Where the work stands: here, how much an AI read.
+    pub status: Option<Status>,
     /// Why what a page needs could not be read.
     pub error: Option<String>,
 }
@@ -119,8 +121,13 @@ pub enum Effect {
     Ask(Question),
     /// Show this finding on the Findings page.
     Finding(String),
-    /// Ask the AI to look again at what it suspected: its id and where it is.
-    LookAgain(String, String),
+    /// Ask the AI about a finding: its id, where it is, and whether it is
+    /// one the AI suspected itself.
+    AskAbout {
+        id: String,
+        place: String,
+        suspicion: bool,
+    },
     /// Show which files use this one.
     WhoUses(RelPath),
     /// Back to the session.

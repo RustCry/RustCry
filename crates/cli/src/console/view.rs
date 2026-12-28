@@ -303,12 +303,12 @@ fn footer(app: &App, theme: Theme, narrow: bool) -> String {
     }
     let text = match app.tab {
         Tab::Findings if app.findings.open.is_some() => short(
-            "↑↓ scroll · 1 2 3 actions · Esc back",
-            "↑↓ deslocar · 1 2 3 ações · Esc voltar",
+            "Esc back · a ask AI · r reject · u uses",
+            "Esc voltar · a perguntar · r rejeitar · u usos",
         ),
         Tab::Findings => short(
-            "↑↓ · Enter open · r not a problem · f filter",
-            "↑↓ · Enter abrir · r não é problema · f filtro",
+            "Enter open · a ask AI · r reject · f filter",
+            "Enter abrir · a perguntar · r rejeitar · f filtro",
         ),
         Tab::Map => short(
             "1-4 views · ↑↓ · Enter open",

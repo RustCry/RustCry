@@ -73,16 +73,21 @@ pub const FINDINGS: &[Key] = &[
     ),
     ("Enter", "open the finding", "abrir a falha"),
     (
+        "a",
+        "ask the AI about the finding",
+        "perguntar à IA sobre a falha",
+    ),
+    (
         "r",
         "not a problem, or open again",
         "não é um problema, ou voltar a abrir",
     ),
+    ("u", "which files use this one", "que ficheiros usam este"),
     ("f", "filter by kind", "filtrar por tipo"),
-    ("c", "check the folder", "verificar a pasta"),
     (
-        "1 2 3",
-        "the actions of an open finding",
-        "as ações de uma falha aberta",
+        "c",
+        "check the folder; in a finding, with its tool",
+        "verificar a pasta; numa falha, com a ferramenta dela",
     ),
     ("Esc", "back", "voltar"),
 ];

@@ -53,7 +53,10 @@ impl App {
         let wanted = match self.tab {
             Tab::Session if findings => Some((Wanted::Findings, Job::Findings)),
             Tab::Findings if findings => Some((Wanted::Findings, Job::Findings)),
-            Tab::Findings => self.missing_detail(),
+            Tab::Findings => self.missing_detail().or_else(|| {
+                (self.data.status.is_none() && self.data.report.is_some())
+                    .then_some((Wanted::Seen, Job::Seen))
+            }),
             Tab::Map if findings => Some((Wanted::Findings, Job::Findings)),
             Tab::Map if self.data.map.is_none() => Some((Wanted::Map, Job::Map)),
             Tab::Tools if self.data.tools.is_none() => Some((Wanted::Tools, Job::Tools)),
@@ -300,6 +303,7 @@ impl App {
             // A check changes what every page shows.
             (self.data.map, self.data.notebook, self.data.tools) = (None, None, None);
             (self.data.detail, self.data.impact) = (None, None);
+            self.data.status = None;
         }
         // A check that stops or fails part way has kept what finished.
         let cut_short = outcome.checked.is_none()
@@ -309,10 +313,11 @@ impl App {
             (self.data.report, self.data.unchecked) = (None, false);
             (self.data.map, self.data.notebook, self.data.tools) = (None, None, None);
             (self.data.detail, self.data.impact) = (None, None);
+            self.data.status = None;
         }
         if let Some(report) = outcome.report {
             // The lines of code shown may be from before the files changed.
-            self.data.detail = None;
+            (self.data.detail, self.data.status) = (None, None);
             self.number_all(&report);
             self.data.report = Some(report);
             self.data.unchecked = false;
@@ -320,6 +325,9 @@ impl App {
         if outcome.nothing {
             self.data.report = None;
             self.data.unchecked = true;
+        }
+        if let Some(status) = outcome.status {
+            self.data.status = Some(status);
         }
         if let Some(map) = outcome.map {
             self.data.map = Some(map);

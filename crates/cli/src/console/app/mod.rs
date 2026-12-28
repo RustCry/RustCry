@@ -98,6 +98,7 @@ enum Wanted {
     Tools,
     Notebook,
     Detail,
+    Seen,
 }
 
 /// A yes or no question, which starts at "no".

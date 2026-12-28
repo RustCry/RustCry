@@ -19,9 +19,9 @@ use rustcry_core::{
     path::RelPath,
 };
 use rustcry_engine::{
-    Affected, Certainty, Channel, Decision, DecisionState, Excerpt, Explain, Impact, Kind, Known,
-    LastRun, Listed, Machine, MapView, ModuleInfo, Note, Report, Results, Resume, Since, Source,
-    SourceLine,
+    Affected, Certainty, Channel, Decision, DecisionState, Described, Excerpt, Explain, Impact,
+    Kind, Known, LastRun, Listed, Machine, MapView, ModuleInfo, NextStep, Note, Report, Results,
+    Resume, Since, Source, SourceLine, Status,
 };
 use std::time::Instant;
 
@@ -328,7 +328,6 @@ fn a_finding_is_opened_read_and_rejected_with_a_reason() {
         }),
         ..Outcome::default()
     })));
-    assert!(matches!(app.next(), Action::Nothing));
     let shown = screen(&mut app, 100, 40);
     for part in [
         "Debug mode is on",
@@ -336,12 +335,12 @@ fn a_finding_is_opened_read_and_rejected_with_a_reason() {
         "app.run(debug=True)",
         "How to fix it",
         "Turn it off.",
-        "1  Not a problem",
-        "3  Which files use this one",
+        "r reject",
+        "a ask AI",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
-    press(&mut app, KeyCode::Char('1'));
+    press(&mut app, KeyCode::Char('r'));
     assert!(screen(&mut app, 100, 30).contains("why is it not a problem?"));
     // Arrows move inside the line and never change the page.
     keys(&mut app, "only loca");
@@ -776,11 +775,55 @@ fn a_suspicion_of_the_ai_goes_back_to_the_ai_and_not_to_a_tool() {
 
     // Nothing leaves before the person says so, and no tool is run.
     assert!(matches!(
-        press(&mut app, KeyCode::Char('2')),
+        press(&mut app, KeyCode::Char('a')),
         Action::Nothing
     ));
     assert_eq!(app.tab, Tab::Session);
     assert!(app.ask.is_some());
+}
+
+#[test]
+fn a_finding_of_a_tool_can_be_taken_to_the_ai_after_a_yes() {
+    let mut app = full(Lang::En);
+    app.go(Tab::Findings);
+    screen(&mut app, 100, 30);
+    assert!(matches!(
+        press(&mut app, KeyCode::Char('a')),
+        Action::Nothing
+    ));
+    assert_eq!(app.tab, Tab::Session);
+    assert!(app.ask.is_some());
+}
+
+#[test]
+fn the_list_says_how_much_an_ai_read_once_it_is_known() {
+    let mut app = full(Lang::En);
+    app.go(Tab::Findings);
+    let Action::Start(Job::Seen, _) = app.next() else {
+        panic!("no job");
+    };
+    app.receive(Message::Done(Box::new(Outcome {
+        status: Some(Status {
+            checked: true,
+            changed: false,
+            tools: 2,
+            assessed: 0,
+            false_alarms: 0,
+            suspicions: 0,
+            to_confirm: 0,
+            gone: 0,
+            rejected: 0,
+            high: 1,
+            routes: 11,
+            unread: 4,
+            ai_looked: true,
+            described: Described::No,
+            next: NextStep::ReadTheRest,
+        }),
+        ..Outcome::default()
+    })));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("read 7 of 11"), "{shown}");
 }
 
 #[test]

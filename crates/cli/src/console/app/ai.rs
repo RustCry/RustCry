@@ -266,6 +266,7 @@ impl App {
             (self.data.report, self.data.unchecked) = (None, false);
             (self.data.map, self.data.tools) = (None, None);
             (self.data.detail, self.data.impact) = (None, None);
+            self.data.status = None;
             self.failed.clear();
         }
         if busy.dropped {
