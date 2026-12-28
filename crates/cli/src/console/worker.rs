@@ -523,6 +523,7 @@ fn run(
                 found: Some(Found {
                     accounts,
                     models,
+                    of: program,
                     rooms: rooms.then(|| engine.rooms_ready()),
                 }),
                 ..Outcome::default()

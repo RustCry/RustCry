@@ -309,7 +309,11 @@ impl App {
 
     /// Opens the first screens at `step`.
     pub fn set_up(&mut self, first: bool, step: SetupStep) -> Action {
-        self.overlay = Some(Overlay::Setup(Box::new(Setup::new(first, step))));
+        self.overlay = Some(Overlay::Setup(Box::new(Setup::new(
+            first,
+            step,
+            &self.settings,
+        ))));
         if step == SetupStep::Model {
             return self.look(false);
         }

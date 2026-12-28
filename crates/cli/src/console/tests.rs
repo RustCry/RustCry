@@ -516,7 +516,11 @@ fn an_answer_is_shown_formatted() {
 /// A first use, on the screen of the given step and with two programs found.
 fn first_use() -> App {
     use super::pages::setup::{Found, Step};
-    let mut app = App::new("/projects/shop".into(), Settings::default(), None);
+    let settings = Settings {
+        language: Lang::En,
+        ..Settings::default()
+    };
+    let mut app = App::new("/projects/shop".into(), settings, None);
     app.set_up(true, Step::Language);
     let found = Found {
         accounts: vec![("claude".into(), Some(true)), ("codex".into(), Some(false))],
@@ -525,6 +529,7 @@ fn first_use() -> App {
             efforts: vec!["low".into(), "high".into()],
         }],
         rooms: Some(true),
+        of: "claude".into(),
     };
     app.receive(super::worker::Message::Done(Box::new(
         super::worker::Outcome {
@@ -602,5 +607,19 @@ fn every_step_fits_a_small_screen_with_what_is_picked_in_sight() {
         let shown = screen(&mut app, 60, 16);
         assert!(shown.contains(picked), "{picked}: {shown}");
         enter(&mut app);
+    }
+}
+
+#[test]
+fn the_language_already_in_use_is_the_one_picked_at_the_start() {
+    for lang in [Lang::En, Lang::Pt] {
+        let settings = Settings {
+            language: lang,
+            ..Settings::default()
+        };
+        let mut app = App::new("/projects/shop".into(), settings, None);
+        app.set_up(true, super::pages::setup::Step::Language);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.settings.language, lang);
     }
 }

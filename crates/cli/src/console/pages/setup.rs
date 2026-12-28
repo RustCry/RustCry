@@ -19,8 +19,9 @@ use rustcry_agent::Model;
 pub struct Found {
     /// Each program of an AI, and whether it says it is logged in.
     pub accounts: Vec<(String, Option<bool>)>,
-    /// The models of the chosen one.
+    /// The models of the chosen one, and which one that is.
     pub models: Vec<Model>,
+    pub of: String,
     /// Whether the rooms of the tools can be made. Not looked at before the
     /// screen about them.
     pub rooms: Option<bool>,
@@ -74,10 +75,11 @@ fn turned<T: PartialEq + Clone>(all: &[T], now: &T, forward: bool) -> Option<T> 
 }
 
 impl Setup {
-    pub fn new(first: bool, step: Step) -> Self {
+    pub fn new(first: bool, step: Step, settings: &Settings) -> Self {
+        let row = usize::from(step == Step::Language && settings.language == Lang::Pt);
         Self {
             step,
-            row: 0,
+            row,
             found: None,
             first,
         }
@@ -120,7 +122,13 @@ impl Setup {
             _ => 0,
         };
         match step {
-            Step::Ai | Step::Model => Next::Look { rooms: false },
+            Step::Ai | Step::Model => {
+                let other = |f: &Found| f.of != settings.ai_program;
+                if step == Step::Model && self.found.as_ref().is_some_and(other) {
+                    self.found = None;
+                }
+                Next::Look { rooms: false }
+            }
             Step::Tools => Next::Look { rooms: true },
             Step::Language | Step::Summary => Next::Stay,
         }
@@ -372,6 +380,20 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                 1,
                 format!("{:<10} < {effort} >", theme.t("Effort", "Esforço")),
             );
+            let waiting = match &setup.found {
+                None => Some(theme.t(
+                    "Asking for the list of models…",
+                    "A pedir a lista de modelos…",
+                )),
+                Some(found) if found.models.is_empty() => Some(theme.t(
+                    "The program gave no list of models. That of the account is used.",
+                    "O programa não deu a lista de modelos. Usa-se o da conta.",
+                )),
+                Some(_) => None,
+            };
+            if let Some(text) = waiting {
+                say(&mut lines, text, theme.colours.yellow());
+            }
             lines.push(Line::raw(""));
             say(
                 &mut lines,
@@ -459,14 +481,15 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, setup: &Setup, settings: &Setting
                     or_of_account(&settings.ai_effort, theme),
                 )
             };
-            say(&mut lines, &format!("{:<14} {ai}", "IA / AI"), Style::new());
+            let label = theme.t("AI", "IA");
+            say(&mut lines, &format!("{label:<14} {ai}"), Style::new());
             let may = if settings.ai_may_check {
                 theme.t("without asking", "sem perguntar")
             } else {
                 theme.t("after asking", "depois de perguntar")
             };
             let tools = format!(
-                "{} {may} · {} {}",
+                "{} {may} · {}: {}",
                 theme.t("run by the AI", "corridas pela IA"),
                 theme.t("memory", "memória"),
                 memory_words(settings.tool_memory_mib, theme)
