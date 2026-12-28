@@ -795,3 +795,45 @@ fn esc_stops_the_work_before_it_touches_what_is_being_typed() {
     assert!(stop.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(app.session.editor.text(), "a next question");
 }
+
+#[test]
+fn status_tools_distinguishes_podman_not_answering_from_podman_missing() {
+    use rustcry_engine::{Tool, ToolState};
+
+    for (lang, missing, unresponsive) in [
+        (Lang::En, "missing", "does not answer"),
+        (Lang::Pt, "em falta", "não responde"),
+    ] {
+        let mut app = App::new("/projects/shop".into(), settings(lang), None);
+        app.go(Tab::Tools);
+        for (state, expected, other) in [
+            (ToolState::NotAnswering, unresponsive, missing),
+            (ToolState::NotFound, missing, unresponsive),
+        ] {
+            app.data.tools = Some(Tools {
+                modules: Vec::new(),
+                machine: Machine {
+                    tools: vec![Tool {
+                        name: "podman",
+                        used_for: "closed rooms",
+                        path: (state == ToolState::NotAnswering).then(|| "/bin/podman".into()),
+                        version: None,
+                        state,
+                        rootless: None,
+                    }],
+                    memory_total_mib: None,
+                    memory_available_mib: None,
+                    data_dir: "/data".into(),
+                    disk_encryption: rustcry_engine::Encryption::Unknown,
+                },
+                runs: Vec::new(),
+            });
+            let screen = screen(&mut app, 100, 20);
+            let podman = screen.lines().find(|line| line.contains("Podman")).unwrap();
+            assert!(
+                podman.contains(expected) && !podman.contains(other),
+                "{podman}"
+            );
+        }
+    }
+}

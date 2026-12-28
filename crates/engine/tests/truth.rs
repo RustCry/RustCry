@@ -279,3 +279,37 @@ fn the_ai_sees_how_every_file_is_made_and_no_value() {
     record(data.path(), root, &module, RunStatus::Partial);
     assert!(why("app.py").contains("check for secrets first"));
 }
+
+#[test]
+fn status_does_not_count_an_ai_suspicion_as_a_scanner_run() {
+    use rustcry_engine::{Confidence, NextStep, Suspicion};
+
+    let (data, project) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let engine = Engine::new(data.path().into(), Vec::new());
+    let path = project.path();
+    let file = RelPath::from_bytes("app.txt");
+    fs::write(path.join("app.txt"), "example.com\n").unwrap();
+    engine.ai_saw(path, &[(file.clone(), 1, 1)]).unwrap();
+    engine
+        .suspect(
+            path,
+            &Suspicion {
+                file: &file,
+                line: 1,
+                cwe: 20,
+                title: "Check input validation",
+                impact: "Unexpected input may be accepted",
+                confirm: "Review the input rules",
+                change: "Apply the input rules consistently",
+                severity: Severity::Medium,
+                confidence: Confidence::Low,
+            },
+        )
+        .unwrap();
+
+    let status = engine.status(path).unwrap();
+    assert_eq!(status.suspicions, 1);
+    assert!(!status.checked);
+    assert_eq!(status.next, NextStep::Check);
+    assert!(engine.resume_whole(path).unwrap().runs.is_empty());
+}

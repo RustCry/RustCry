@@ -61,8 +61,6 @@ fn map_says_what_it_does_not_know() {
     let state =
         |id: &str| coverage.iter().find(|c| c["capability"] == id).unwrap()["state"].clone();
     assert_eq!(state("secrets"), "not_run");
-    // A module can read it, and has not.
-    assert_eq!(state("structure"), "not_run");
     assert_eq!(state("permissions"), "unavailable");
 }
 
@@ -1572,5 +1570,75 @@ fn an_unknown_focus_of_an_investigation_is_refused_before_anything_leaves() {
     assert!(
         said.contains("access, data, secrets, exposed or again"),
         "{said}"
+    );
+}
+
+#[test]
+#[cfg(target_arch = "x86_64")]
+fn status_structure_coverage_distinguishes_installing_from_running() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (home, project, bin) = (
+        TempDir::new().unwrap(),
+        TempDir::new().unwrap(),
+        TempDir::new().unwrap(),
+    );
+    fs::write(project.path().join("app.py"), "def sample(): pass\n").unwrap();
+    let podman = bin.path().join("podman");
+    let image_status = bin.path().join("image-status");
+    fs::write(
+        &podman,
+        format!(
+            "#!/bin/sh\ncase \"$1\" in\nimage) read code < '{}'; exit \"$code\";;\ninfo) echo true;;\nesac\n",
+            image_status.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&podman, fs::Permissions::from_mode(0o700)).unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rustcry"))
+            .args(args)
+            .env("RUSTCRY_HOME", home.path())
+            .env("PATH", bin.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{}", everything_printed(&out));
+        json(&out)
+    };
+    let coverage = || {
+        run(&["map", project.path().to_str().unwrap(), "--json"])["data"]["coverage"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["capability"] == "structure")
+            .unwrap()
+            .clone()
+    };
+
+    fs::write(&image_status, "1\n").unwrap();
+    let missing = coverage();
+    assert_eq!(missing["state"], "unavailable", "{missing}");
+    assert!(
+        missing["reason"]
+            .as_str()
+            .unwrap()
+            .contains("rustcry modules install structure"),
+        "{missing}"
+    );
+    fs::write(&image_status, "0\n").unwrap();
+    assert_eq!(coverage()["state"], "unavailable");
+    run(&["modules", "install", "structure", "--json"]);
+    let ready = coverage();
+    assert_eq!(ready["state"], "not_run", "{ready}");
+    assert!(ready["reason"].as_str().unwrap().contains("rustcry check"));
+    fs::write(&image_status, "125\n").unwrap();
+    let unknown = coverage();
+    assert_ne!(unknown["state"], "not_run", "{unknown}");
+    assert!(
+        !unknown["reason"]
+            .as_str()
+            .unwrap()
+            .contains("modules install"),
+        "{unknown}"
     );
 }

@@ -248,6 +248,10 @@ impl ToolsPage {
                 theme.t("found, not tried", "encontrado, não ensaiado"),
                 theme.colours.yellow(),
             ),
+            Some(ToolState::NotAnswering) => (
+                theme.t("found, but does not answer", "encontrado, mas não responde"),
+                theme.colours.red(),
+            ),
             _ => (
                 theme.t(
                     "missing: no tool can run",

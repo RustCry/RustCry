@@ -243,10 +243,34 @@ impl Engine {
         let sources = memory.fact_sources(&module.name)?;
         let name = &module.name;
         if sources.is_empty() {
-            return Ok((
-                State::NotRun,
-                format!("{name} has not been run: rustcry check"),
-            ));
+            if !module.runs_here() {
+                return Ok((
+                    State::Unavailable,
+                    "its program is for another kind of machine".to_owned(),
+                ));
+            }
+            let Some(podman) = Podman::find() else {
+                return Ok((
+                    State::Unavailable,
+                    EngineError::NoContainerEngine.to_string(),
+                ));
+            };
+            return Ok(
+                match rustcry_modules::missing(&podman, module, &self.data) {
+                    Ok(None) => (
+                        State::NotRun,
+                        format!("{name} has not been run: rustcry check"),
+                    ),
+                    Ok(Some(_)) => (
+                        State::Unavailable,
+                        format!("install the module first: rustcry modules install {name}"),
+                    ),
+                    Err(_) => (
+                        State::Unavailable,
+                        format!("cannot tell whether {name} is installed: rustcry doctor"),
+                    ),
+                },
+            );
         }
         let (mut good, mut old, mut partly) = (0_u64, 0_u64, 0_u64);
         for entry in readable(module, entries) {

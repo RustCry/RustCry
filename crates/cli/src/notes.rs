@@ -229,7 +229,7 @@ pub(crate) fn text(output: &Resume) -> String {
     let results = &output.results;
     let _ = writeln!(
         out,
-        "\nTool results kept: {} to look at, {} to confirm, {} rejected, {} for information",
+        "\nFindings kept: {} to look at, {} to confirm, {} rejected, {} for information",
         results.open, results.to_confirm, results.rejected, results.information
     );
     for run in &output.runs {

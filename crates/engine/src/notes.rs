@@ -1,6 +1,6 @@
 //! What a person keeps about a project, and picking the work up again.
 
-use crate::{Decision, Engine, EngineError, reading::Project};
+use crate::{AI_MODULE, Decision, Engine, EngineError, reading::Project};
 use rustcry_core::{
     finding::Severity,
     gaps::Gaps,
@@ -559,6 +559,9 @@ impl Engine {
 
         let mut runs = Vec::new();
         for module in memory.modules_run()? {
+            if module == AI_MODULE {
+                continue;
+            }
             if let Some(check) = memory.last_check(&module)? {
                 let ended = match check.category.as_deref() {
                     Some("interrupted") => "interrupted",

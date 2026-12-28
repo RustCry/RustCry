@@ -120,8 +120,8 @@ fn next_in_console(next: NextStep, lang: Lang) -> String {
             "/profile para ver o que a IA entendeu do projeto, /profile ok para confirmar",
         ),
         NextStep::Review => t(
-            "/why 1 to go through them, /reject for what is not a problem",
-            "/why 1 para as ver, /reject para o que não é problema",
+            "/findings to review them, /reject <number> <reason> to reject one",
+            "/findings para as rever, /reject <número> <motivo> para rejeitar uma",
         ),
         NextStep::Report => t("/export writes the report", "/export escreve o relatório"),
     }
@@ -144,10 +144,11 @@ fn next_in_shell(next: NextStep) -> &'static str {
         }
         NextStep::Confirm => {
             "`rustcry status` to see what the AI took the project to be, \
-             `rustcry note --as profile` to say it in your words"
+             `rustcry note <folder> \"<description>\" --as profile` to say it in your words"
         }
         NextStep::Review => {
-            "`rustcry findings` to go through them; `--id <id> --reject <why>` for what is not a problem"
+            "`rustcry findings` to go through them, \
+             `rustcry findings --id <id> --reject \"<why>\"` to reject one"
         }
         NextStep::Report => "`rustcry report` writes the report",
     }
@@ -172,4 +173,34 @@ pub fn run(
         )
     })?;
     Ok(ExitCode::Ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn status_shell_hints_parse_as_complete_commands() {
+        for next in [
+            NextStep::Check,
+            NextStep::CheckAgain,
+            NextStep::Verify,
+            NextStep::Audit,
+            NextStep::ReadTheRest,
+            NextStep::Confirm,
+            NextStep::Review,
+            NextStep::Report,
+        ] {
+            let hint = next_in_shell(next);
+            for command in hint.split('`').skip(1).step_by(2) {
+                let command = command
+                    .replace("\"go on with what you have not read\"", "continue")
+                    .replace("\"<description>\"", "example.com")
+                    .replace("\"<why>\"", "example.com");
+                let parsed = crate::Cli::try_parse_from(command.split_whitespace());
+                assert!(parsed.is_ok(), "{hint}: {:?}", parsed.err());
+            }
+        }
+    }
 }
