@@ -5,6 +5,199 @@
 use rustcry_core::finding::Finding;
 
 const PORTUGUESE: &[(&str, &str)] = &[
+    // Why a call to the AI's tools failed.
+    (
+        "The arguments of this tool are not as described.",
+        "Os argumentos da ferramenta não correspondem à sua descrição.",
+    ),
+    (
+        "suspect takes: file (text), line and cwe (numbers), title, impact, \
+         confirm and change (text), severity and certainty (high, medium or low).",
+        "A ferramenta suspect recebe file (texto), line e cwe (números), title, impact, \
+         confirm e change (texto), severity e certainty (high, medium ou low).",
+    ),
+    (
+        "Content is not given until a check for secrets has covered the files as they are now. \
+         You may ask for one with request_check.",
+        "O conteúdo só é enviado depois de uma verificação de segredos nos ficheiros como estão agora. \
+         Podes pedi-la com request_check.",
+    ),
+    (
+        "That folder holds logins and keys. Nothing of it is given.",
+        "Essa pasta guarda credenciais e chaves. Nenhum conteúdo é enviado.",
+    ),
+    (
+        "That is not a text file that can be read, or it is too large.",
+        "Não é um ficheiro de texto legível ou é demasiado grande.",
+    ),
+    (
+        "There is no such file in the project.",
+        "Não há nenhum ficheiro com esse nome no projeto.",
+    ),
+    (
+        "No single finding has that id.",
+        "Esse identificador não corresponde a uma única falha.",
+    ),
+    (
+        "There is no such module: ask for modules.",
+        "Esse módulo não existe. Pede a lista com modules.",
+    ),
+    (
+        "That module does not look for flaws.",
+        "Esse módulo não procura falhas.",
+    ),
+    (
+        "The file of that suspicion did not change since it was kept: it stands, and there is \
+         nothing to confirm.",
+        "O ficheiro dessa suspeita não mudou desde que foi guardada. A suspeita mantém-se.",
+    ),
+    (
+        "Read that line first: use read before keeping a suspicion or assessing a finding.",
+        "Usa read para ler essa linha antes de guardar uma suspeita ou avaliar uma falha.",
+    ),
+    ("Podman could not be found.", "Não se encontrou o Podman."),
+    (
+        "Podman is installed but could not be used.",
+        "O Podman está instalado, mas não pôde ser usado.",
+    ),
+    (
+        "No tool is installed. The person can install them.",
+        "Não há ferramentas instaladas. A pessoa pode instalá-las.",
+    ),
+    (
+        "Give a reason or text to keep.",
+        "Indica uma razão ou escreve o texto a guardar.",
+    ),
+    (
+        "The text is too long to keep.",
+        "O texto é demasiado longo para ser guardado.",
+    ),
+    (
+        "The engine could not use its data folder.",
+        "O motor não conseguiu usar a sua pasta de dados.",
+    ),
+    (
+        "Another session is using this project's memory.",
+        "Outra sessão está a usar a memória deste projeto.",
+    ),
+    (
+        "The engine could not use this project's memory.",
+        "O motor não conseguiu usar a memória deste projeto.",
+    ),
+    (
+        "The engine could not open the project folder.",
+        "O motor não conseguiu abrir a pasta do projeto.",
+    ),
+    (
+        "A configured rule pack folder does not exist.",
+        "Uma das pastas configuradas para pacotes de regras não existe.",
+    ),
+    (
+        "The engine could not load a rule pack.",
+        "O motor não conseguiu carregar um pacote de regras.",
+    ),
+    (
+        "The engine could not load a module.",
+        "O motor não conseguiu carregar um módulo.",
+    ),
+    (
+        "The module changed since it was shown.",
+        "O módulo mudou desde que foi mostrado.",
+    ),
+    (
+        "The engine's data folder is inside the project.",
+        "A pasta de dados do motor está dentro do projeto.",
+    ),
+    ("Only the person can do that.", "Só a pessoa pode fazê-lo."),
+    (
+        "The finding was not rejected.",
+        "A falha não foi rejeitada.",
+    ),
+    (
+        "Nothing in the project matches that request.",
+        "Nada no projeto corresponde a esse pedido.",
+    ),
+    (
+        "No decision has that id.",
+        "Não há nenhuma decisão com esse identificador.",
+    ),
+    (
+        "That decision was rejected or replaced.",
+        "Essa decisão foi rejeitada ou substituída.",
+    ),
+    (
+        "The conversation is no longer kept.",
+        "A conversa já não está guardada.",
+    ),
+    (
+        "No open record has that id.",
+        "Não há nenhum registo aberto com esse identificador.",
+    ),
+    (
+        "Nothing is remembered of this project.",
+        "Não há memória deste projeto.",
+    ),
+    (
+        "The tool could not be downloaded.",
+        "Não se conseguiu descarregar a ferramenta.",
+    ),
+    ("The person cancelled.", "A pessoa cancelou."),
+    (
+        "Nothing more can be kept for this question. Answer with what you have.",
+        "Atingiu-se o limite de registos para esta pergunta. Responde com o que já tens.",
+    ),
+    (
+        "Nothing more can be looked at for this question. Keep what you found with suspect, then answer.",
+        "Atingiu-se o limite de consultas para esta pergunta. Guarda o que encontraste com suspect e responde.",
+    ),
+    (
+        "The term has to have from 2 to 100 characters.",
+        "O termo tem de ter entre 2 e 100 caracteres.",
+    ),
+    (
+        "Ask for a file, with or without a line, or for a finding.",
+        "Pede um ficheiro, com ou sem número de linha, ou uma falha.",
+    ),
+    (
+        "Write what there is to keep.",
+        "Escreve o que queres guardar.",
+    ),
+    (
+        "Too long to keep: at most 1000 characters.",
+        "O texto pode ter até 1000 caracteres.",
+    ),
+    (
+        "The person already said no. Do not ask again for this question.",
+        "A pessoa já recusou. Não voltes a pedir nesta pergunta.",
+    ),
+    (
+        "Enough checks for one question. Use what they gave.",
+        "Atingiu-se o limite de verificações para esta pergunta. Usa os resultados que já tens.",
+    ),
+    (
+        "The person said no. Nothing was run.",
+        "A pessoa recusou. Não se correu nenhuma ferramenta.",
+    ),
+    (
+        "Enough suspicions for one question: keep the gravest.",
+        "Atingiu-se o limite de suspeitas para esta pergunta. Guarda as mais graves.",
+    ),
+    (
+        "severity is high, medium or low.",
+        "O valor de severity é high, medium ou low.",
+    ),
+    (
+        "certainty is high, medium or low.",
+        "O valor de certainty é high, medium ou low.",
+    ),
+    (
+        "verdict is holds, does_not_hold or unsure.",
+        "O valor de verdict é holds, does_not_hold ou unsure.",
+    ),
+    (
+        "Write the description in 1 to 2000 characters.",
+        "Escreve uma descrição com 1 a 2000 caracteres.",
+    ),
     // What stands in place of a secret.
     (
         "[hidden: a secret is on this line]",
@@ -598,6 +791,18 @@ const AROUND: &[(&str, &str, &str, &str)] = &[
         " has not been run: rustcry check",
         "o ",
         " ainda não foi corrido: rustcry check",
+    ),
+    (
+        "install the module first: rustcry modules install ",
+        "",
+        "instala primeiro o módulo: /install ",
+        "",
+    ),
+    (
+        "cannot tell whether ",
+        " is installed: rustcry doctor",
+        "não foi possível saber se o ",
+        " está instalado: /doctor",
     ),
     ("", " has not been run", "o ", " ainda não foi corrido"),
     (

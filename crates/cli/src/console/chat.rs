@@ -432,38 +432,57 @@ pub fn step(step: &Step, lang: Lang, number: &dyn Fn(&str) -> usize) -> Option<S
             "a IA fez um rascunho do que é o projeto; /profile ok confirma-o:",
         )
         .to_owned(),
-        Step::Refused { tool } => match *tool {
-            Some("request_check") => t("no check was run", "não se correu nenhuma verificação"),
-            Some("read") => t(
-                "the AI asked to read something that was not given to it",
-                "a IA pediu para ler uma coisa que não lhe foi dada",
-            ),
-            Some("search") => t(
-                "a search of the AI was not served",
-                "uma procura da IA não foi feita",
-            ),
-            Some("suspect") => t(
-                "a suspicion of the AI was not kept",
-                "uma suspeita da IA não foi guardada",
-            ),
-            Some("profile") => t(
-                "a draft of the AI was not kept",
-                "um rascunho da IA não foi guardado",
-            ),
-            Some("note") => t(
-                "a note of the AI was not kept",
-                "uma nota da IA não foi guardada",
-            ),
-            Some("brief") => t(
-                "the summary was not given to the AI",
-                "o resumo não foi dado à IA",
-            ),
-            _ => t(
-                "the AI asked for something there is not",
-                "a IA pediu uma coisa que não existe",
-            ),
+        Step::Refused { tool } | Step::ToolFailed { tool, .. } => {
+            let action = match *tool {
+                Some("request_check") => t("no check was run", "não se correu nenhuma verificação"),
+                Some("read") => t(
+                    "the AI asked to read something that was not given to it",
+                    "a IA pediu para ler uma coisa que não lhe foi dada",
+                ),
+                Some("search") => t(
+                    "a search of the AI was not served",
+                    "uma procura da IA não foi feita",
+                ),
+                Some("suspect") => t(
+                    "a suspicion of the AI was not kept",
+                    "uma suspeita da IA não foi guardada",
+                ),
+                Some("profile") => t(
+                    "a draft of the AI was not kept",
+                    "um rascunho da IA não foi guardado",
+                ),
+                Some("note") => t(
+                    "a note of the AI was not kept",
+                    "uma nota da IA não foi guardada",
+                ),
+                Some("brief") => t(
+                    "the summary was not given to the AI",
+                    "o resumo não foi dado à IA",
+                ),
+                Some("assess") => t(
+                    "the AI's assessment was not kept",
+                    "a avaliação da IA não foi guardada",
+                ),
+                Some("modules") => t(
+                    "the list of tools was not given to the AI",
+                    "a lista de ferramentas não foi dada à IA",
+                ),
+                _ if matches!(step, Step::ToolFailed { .. }) => t(
+                    "the AI's tool call failed",
+                    "a chamada da IA à ferramenta falhou",
+                ),
+                _ => t(
+                    "the AI asked for an unknown tool",
+                    "a IA pediu uma ferramenta desconhecida",
+                ),
+            };
+            if let Step::ToolFailed { why, .. } = step {
+                let why = t(why, words::portuguese(why).unwrap_or(why));
+                format!("{action}: {why}")
+            } else {
+                action.to_owned()
+            }
         }
-        .to_owned(),
     })
 }
 
@@ -566,6 +585,25 @@ fn why(error: &AgentError, lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_assessment_is_distinct_from_an_unknown_tool() {
+        let why = "Give a reason or text to keep.";
+        for lang in [Lang::En, Lang::Pt] {
+            let render = |tool| step(&Step::Refused { tool }, lang, &|_| 0);
+            assert_ne!(render(Some("assess")), render(None));
+            let failed = Step::ToolFailed {
+                tool: Some("assess"),
+                why,
+            };
+            let shown = step(&failed, lang, &|_| 0).unwrap_or_default();
+            let expected = lang.pick(why, words::portuguese(why).unwrap_or(why));
+            assert!(shown.contains(expected), "{shown}");
+            assert_eq!(shown.contains(why), matches!(lang, Lang::En));
+            let action = render(Some("assess")).unwrap_or_default();
+            assert!(!action.is_empty() && shown.starts_with(&action), "{shown}");
+        }
+    }
 
     #[test]
     fn what_stops_the_ai_is_said_in_portuguese() {

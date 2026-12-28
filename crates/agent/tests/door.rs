@@ -1143,6 +1143,48 @@ fn the_summary_names_the_route_files_not_read_yet() {
     assert!(after.contains("you have not read: 1 of 2"), "{after}");
 }
 
+#[test]
+fn a_search_hit_does_not_count_as_reading_a_route_file() {
+    let shop = Shop::checked();
+    shop.ran("noir", &[("app/server.js", 5, None)]);
+    let sent = ask(
+        &shop,
+        &mut Watching::default(),
+        vec![("search", json!({"term": "db.query"}))],
+    );
+    assert!(sent[0].ok && sent[0].text.contains("db.query"));
+    let (total, unread) = shop.engine().ai_routes(shop.root()).unwrap();
+    assert_eq!(total, 1);
+    assert_eq!(unread, [RelPath::from_bytes("app/server.js")]);
+}
+
+#[test]
+fn a_read_says_when_more_lines_follow() {
+    let shop = Shop::new();
+    shop.write(
+        "app/long.js",
+        &format!("// example\n{}// last line\n", "\n".repeat(119)),
+    );
+    shop.ran("gitleaks", &[]);
+    let sent = ask(
+        &shop,
+        &mut Watching::default(),
+        vec![
+            ("read", json!({"file": "app/long.js"})),
+            ("read", json!({"file": "app/long.js", "line": 120})),
+        ],
+    );
+    assert!(sent[0].ok && sent[1].ok);
+    assert!(!sent[0].text.contains("last line"));
+    assert!(sent[1].text.contains("last line"));
+    assert!(sent[0].text.contains("line 102"), "{}", sent[0].text);
+    assert!(
+        !sent[1].text.contains("More lines follow"),
+        "{}",
+        sent[1].text
+    );
+}
+
 /// An AI whose service fails once, losing what it was told.
 struct Flaky {
     asked: Vec<String>,
@@ -1241,6 +1283,36 @@ fn what_the_ai_makes_of_a_finding_is_shown_beside_it_and_removes_nothing() {
     shop.write("app/server.js", "function login() {}\n");
     let listed = shop.engine().findings(shop.root()).unwrap().findings;
     assert!(listed.iter().all(|f| f.opinion.is_none()));
+}
+
+#[test]
+fn a_failed_assessment_explains_the_reason_to_both_recipients() {
+    let shop = Shop::checked();
+    let mut person = Watching::default();
+    let sent = ask(
+        &shop,
+        &mut person,
+        vec![(
+            "assess",
+            json!({
+                "finding": shop.finding("opengrep"),
+                "verdict": "unsure",
+                "why": " "
+            }),
+        )],
+    );
+    let result = &sent[0];
+    assert!(!result.ok);
+    assert!(
+        person.steps.iter().any(|step| matches!(
+            step,
+            Step::ToolFailed { tool: Some("assess"), why } if *why == result.text
+        )),
+        "{:?} / {}",
+        person.steps,
+        result.text
+    );
+    assert!(result.text.contains("reason"), "{}", result.text);
 }
 
 #[test]

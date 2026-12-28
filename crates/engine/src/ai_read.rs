@@ -67,6 +67,8 @@ pub struct AiFile {
     pub view: View,
     /// The lines asked for.
     pub lines: Vec<SourceLine>,
+    /// The first line after the returned window, if the view continues.
+    pub next_line: Option<u32>,
 }
 
 /// What the AI is told of a project at first.
@@ -230,7 +232,15 @@ impl Engine {
         };
         let mask = |line: String| mask_personal(&line, labels);
         let lines = lines_with(&text, &now, line, around, &secret, mask);
-        Ok(AiFile { view: kind, lines })
+        let last = line.saturating_add(around);
+        let next_line = last
+            .checked_add(1)
+            .filter(|_| text.lines().nth(last as usize).is_some());
+        Ok(AiFile {
+            view: kind,
+            lines,
+            next_line,
+        })
     }
 
     /// What the AI is told of a project before it asks for anything: names,

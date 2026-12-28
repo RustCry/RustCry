@@ -220,6 +220,13 @@ pub enum Step {
         /// The tool, when it is one of the list.
         tool: Option<&'static str>,
     },
+    /// A tool call was refused or failed, with the reason sent to the AI.
+    ToolFailed {
+        /// The tool, when it is one of the list.
+        tool: Option<&'static str>,
+        /// Fixed words that do not repeat paths or data from a request.
+        why: &'static str,
+    },
 }
 
 /// A provider's live message as it is written.

@@ -85,6 +85,8 @@ const NAMES: [&str; 9] = [
 ];
 /// The name under which a request for a tool there is not is kept.
 const UNKNOWN: &str = "unknown";
+const UNKNOWN_TOOL: &str = "There is no such tool. The tools are: brief, search, read, note, \
+                            request_check, modules, suspect, profile, assess.";
 
 fn object(properties: Value, required: &[&str]) -> Value {
     json!({
@@ -319,13 +321,39 @@ fn why_not(error: &EngineError) -> Refused {
             "The file of that suspicion did not change since it was kept: it stands, and there is \
              nothing to confirm."
         }
-        EngineError::NotSeen => "Read that line first: suspect only what you have read.",
-        EngineError::NoContainerEngine | EngineError::ContainerEngine(_) => {
-            "The tools cannot run on this computer now."
+        EngineError::NotSeen => {
+            "Read that line first: use read before keeping a suspicion or assessing a finding."
         }
+        EngineError::NoContainerEngine => "Podman could not be found.",
+        EngineError::ContainerEngine(_) => "Podman is installed but could not be used.",
         EngineError::NeedsInstall(_) => "No tool is installed. The person can install them.",
+        EngineError::EmptyNote | EngineError::EmptyReason => "Give a reason or text to keep.",
+        EngineError::TooLong(_) => "The text is too long to keep.",
+        EngineError::DataDir(_) => "The engine could not use its data folder.",
+        EngineError::Memory(_) if error.code() == "in_use" => {
+            "Another session is using this project's memory."
+        }
+        EngineError::Memory(_) => "The engine could not use this project's memory.",
+        EngineError::Intake(_) | EngineError::NotAFolder(_) => {
+            "The engine could not open the project folder."
+        }
+        EngineError::NoPackFolder(_) => "A configured rule pack folder does not exist.",
+        EngineError::Rules(_) => "The engine could not load a rule pack.",
+        EngineError::Modules(_) => "The engine could not load a module.",
+        EngineError::ModuleChanged(_) => "The module changed since it was shown.",
+        EngineError::DataInProject => "The engine's data folder is inside the project.",
+        EngineError::ByThePerson => "Only the person can do that.",
+        EngineError::NotRejected(_) => "The finding was not rejected.",
+        EngineError::NotFound(_) => "Nothing in the project matches that request.",
+        EngineError::UnknownDecision(_) => "No decision has that id.",
+        EngineError::DecisionOver(..) => "That decision was rejected or replaced.",
+        EngineError::UnknownConversation(_) | EngineError::NoConversation => {
+            "The conversation is no longer kept."
+        }
+        EngineError::UnknownNote(_) => "No open record has that id.",
+        EngineError::NothingRemembered => "Nothing is remembered of this project.",
+        EngineError::Download(_) => "The tool could not be downloaded.",
         EngineError::Cancelled => "The person cancelled.",
-        _ => "The engine could not do that.",
     }
 }
 
@@ -420,15 +448,16 @@ impl Tools for Port<'_> {
     }
 
     fn call(&mut self, name: &str, given: &Value) -> ToolResult {
-        const UNKEPT: &str = "The conversation could not be kept, so nothing is given.";
         let refused = |words: &str| ToolResult {
             text: words.to_owned(),
             ok: false,
         };
-        if self.broken.is_some() {
-            return refused(UNKEPT);
-        }
         let tool = NAMES.into_iter().find(|tool| *tool == name);
+        if let Some(error) = &self.broken {
+            let why = why_not(error);
+            self.tell_refusal(tool, why);
+            return refused(why);
+        }
         let keeping = matches!(tool, Some(SUSPECT | NOTE | PROFILE | ASSESS));
         let over = if keeping {
             self.kept += 1;
@@ -459,20 +488,13 @@ impl Tools for Port<'_> {
                     .and_then(|a| self.suspect(&a)),
                 Some(PROFILE) => arguments(given).and_then(|a| self.profile(&a)),
                 Some(ASSESS) => arguments(given).and_then(|a| self.assess(&a)),
-                _ => Err(
-                    "There is no such tool. The tools are: brief, search, read, note, \
-                     request_check, modules, suspect, profile, assess.",
-                ),
+                _ => Err(UNKNOWN_TOOL),
             }
         };
+        let refusal = answer.as_ref().err().copied();
         let result = match answer {
             Ok(text) => ToolResult { text, ok: true },
-            Err(words) => {
-                if !std::mem::take(&mut self.check_failed) {
-                    self.person.saw(&Step::Refused { tool });
-                }
-                refused(words)
-            }
+            Err(words) => refused(words),
         };
         let kept = self.engine.keep_message(
             self.root,
@@ -486,16 +508,32 @@ impl Tools for Port<'_> {
             },
         );
         match kept {
-            Ok(()) => result,
+            Ok(()) => {
+                if let Some(why) = refusal
+                    && !std::mem::take(&mut self.check_failed)
+                {
+                    self.tell_refusal(tool, why);
+                }
+                result
+            }
             Err(error) => {
+                let why = why_not(&error);
                 self.broken = Some(error);
-                refused(UNKEPT)
+                self.tell_refusal(tool, why);
+                refused(why)
             }
         }
     }
 }
 
 impl Port<'_> {
+    fn tell_refusal(&mut self, tool: Option<&'static str>, why: Refused) {
+        self.person.saw(&match (tool, why) {
+            (None, UNKNOWN_TOOL) => Step::Refused { tool },
+            _ => Step::ToolFailed { tool, why },
+        });
+    }
+
     pub(crate) fn clear_draft(&mut self) {
         self.unfinished_line.clear();
         if !self.shown_draft.is_empty() {
@@ -605,7 +643,6 @@ impl Port<'_> {
             .map_err(|e| why_not(&e))?;
         let told = self.told_words(term);
         self.person.saw(&Step::Searched { term: told });
-        let mut shown = Vec::new();
         let mut out = Out::new(self.filter);
         // The term is not repeated back: it may be a guess at a hidden value.
         out.say("File names:");
@@ -624,7 +661,7 @@ impl Port<'_> {
                 out.number(symbol.line.into());
                 out.say(")");
             }
-            out.say("\nLines of the filtered text:");
+            out.say("\nMatching lines of the filtered text (use read to inspect the file):");
             for hit in &found.matches {
                 out.say("\n  ");
                 out.file(&hit.path, self.aliases);
@@ -632,8 +669,6 @@ impl Port<'_> {
                 out.number(hit.line.number.into());
                 out.say(")\n    ");
                 out.data(&hit.line.text);
-                let line = hit.line.number;
-                shown.push((hit.path.clone(), line, out.written()));
             }
             if found.not_searched > 0 {
                 out.say("\nFiles whose content was not searched: ");
@@ -648,12 +683,7 @@ impl Port<'_> {
         if found.cut {
             out.say("\nA limit was reached: there may be more.");
         }
-        let kept = kept_lines(&out, shown);
-        let text = out.finish(SEARCH);
-        self.engine
-            .ai_saw(self.root, &kept)
-            .map_err(|e| why_not(&e))?;
-        Ok(text)
+        Ok(out.finish(SEARCH))
     }
 
     fn read(&mut self, asked: &Read) -> Result<String, Refused> {
@@ -1192,6 +1222,11 @@ fn content(
     out.say("\nShown ");
     out.say(view_name(file.view));
     out.say(":");
+    if let Some(next) = file.next_line {
+        out.say("\n[More lines follow. Use read with line ");
+        out.number(next.into());
+        out.say(" to continue.]");
+    }
     for line in &file.lines {
         out.say("\n");
         out.number(line.number.into());
