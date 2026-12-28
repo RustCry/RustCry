@@ -429,24 +429,29 @@ impl Engine {
     /// what concerns that file or folder. Nothing in the folder is run, and
     /// nothing is written down: asking again gives the same answer.
     pub fn resume(&self, path: &Path, about: Option<&Path>) -> Result<Resume, EngineError> {
-        self.resume_with(path, about, NOTES_SHOWN)
+        let project = self.read(path)?;
+        self.resume_with(&project, about, NOTES_SHOWN)
     }
 
     /// The same about the whole folder, with every open note and not only the
     /// latest.
     pub fn resume_whole(&self, path: &Path) -> Result<Resume, EngineError> {
-        self.resume_with(path, None, usize::MAX)
+        let project = self.read(path)?;
+        self.resume_whole_for(&project)
+    }
+
+    pub(crate) fn resume_whole_for(&self, project: &Project) -> Result<Resume, EngineError> {
+        self.resume_with(project, None, usize::MAX)
     }
 
     fn resume_with(
         &self,
-        path: &Path,
+        project: &Project,
         about: Option<&Path>,
         shown: usize,
     ) -> Result<Resume, EngineError> {
-        let project = self.read(path)?;
-        let mut memory = self.memory(&project)?;
-        let now = look(&mut memory, &project)?;
+        let mut memory = self.memory(project)?;
+        let now = look(&mut memory, project)?;
         let narrowed = match about {
             Some(given) => Some(
                 inside(&project.opened.root, given)
@@ -551,7 +556,7 @@ impl Engine {
             notes.truncate(shown);
         }
 
-        let mut decisions = self.decisions_now(&project, &mut memory)?;
+        let mut decisions = self.decisions_now(project, &mut memory)?;
         decisions.retain(|d| {
             !d.state.is_over()
                 && (narrowed.is_none() || d.note.about.iter().any(|a| concerns(&a.path)))
@@ -575,7 +580,7 @@ impl Engine {
             }
         }
         let root = project.root.clone();
-        let report = self.collect(project, &memory, None)?;
+        let report = self.collect(project, &memory)?;
         let mut results = Results::default();
         for item in report.things().filter(|f| concerns(&f.finding.path)) {
             if item.rejected.is_some() {

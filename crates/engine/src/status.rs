@@ -1,7 +1,7 @@
 //! Where the work on a project stands and what would come next. The engine
 //! says it from what it keeps: no AI is asked.
 
-use crate::{AI_MODULE, Engine, EngineError, Reading, Severity, State};
+use crate::{AI_MODULE, Engine, EngineError, Reading, Severity, State, suspicions::routes_in};
 use serde::Serialize;
 use std::path::Path;
 
@@ -77,10 +77,11 @@ pub struct Status {
 impl Engine {
     /// Where the work on the project at `path` stands.
     pub fn status(&self, path: &Path) -> Result<Status, EngineError> {
-        let report = self.findings(path)?;
-        let resume = self.resume_whole(path)?;
-        let (routes, unread) = self.ai_routes(path)?;
-        let (read, _) = self.ai_seen(path)?;
+        let project = self.read(path)?;
+        let report = self.findings_for(&project)?;
+        let resume = self.resume_whole_for(&project)?;
+        let (read, _) = self.ai_seen_for(&project)?;
+        let (routes, unread) = routes_in(&report, &read);
         let checked = !resume.runs.is_empty();
         let changed = report
             .coverage

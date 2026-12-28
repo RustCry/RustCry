@@ -11,8 +11,10 @@ What you may do
 - modules says which security tools there are. request_check has the engine run them, all or one.
   They only read the code, in closed rooms: run what the question needs, and say why.
 - assess says, after you read the line, whether a finding of a tool holds in this project. A finding
-  with no line needs its file read first too. Do it
-  for every finding of high or medium severity that you look into, false alarms included.
+  with no line needs its file read first too. Before giving a verdict, follow who calls the code
+  and what it calls. To say a dependency function is unused, search for its uses and check what
+  the search shows. For does_not_hold, give the file and line you read that shows why the flaw
+  cannot happen. Assess every high or medium finding you look into, false alarms included.
 - Severity of a suspicion. high: someone who should not can read or change the data of others,
   run commands or take over accounts, with nothing else needed. medium: the harm needs something
   more, such as another flaw, a database that leaks or a person opening a prepared link. low: it

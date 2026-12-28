@@ -1255,15 +1255,19 @@ fn what_the_ai_makes_of_a_finding_is_shown_beside_it_and_removes_nothing() {
     let flaw = shop.finding("opengrep");
     let mut person = Watching::default();
     let say = |verdict: &str| json!({"finding": flaw, "verdict": verdict, "why": "it is bound"});
+    let cite = json!({
+        "finding": flaw, "verdict": "does_not_hold", "why": "it is bound",
+        "file": "app/server.js", "line": 5,
+    });
 
     let sent = ask(
         &shop,
         &mut person,
         vec![
-            ("assess", say("does_not_hold")),
+            ("assess", cite.clone()),
             ("read", json!({"file": "app/server.js"})),
             ("assess", say("no idea")),
-            ("assess", say("does_not_hold")),
+            ("assess", cite),
             ("brief", json!({})),
         ],
     );
@@ -1277,12 +1281,86 @@ fn what_the_ai_makes_of_a_finding_is_shown_beside_it_and_removes_nothing() {
     let found = listed.iter().find(|f| f.id == flaw).unwrap();
     // It still counts: only the person says it is not a problem.
     assert!(found.rejected.is_none() && !found.stale);
-    assert_eq!(found.opinion.as_ref().unwrap().why, "it is bound");
+    assert_eq!(
+        found.opinion.as_ref().unwrap().why,
+        "app/server.js:5 — it is bound"
+    );
 
     // The code changed: what was said of it no longer stands.
     shop.write("app/server.js", "function login() {}\n");
     let listed = shop.engine().findings(shop.root()).unwrap().findings;
     assert!(listed.iter().all(|f| f.opinion.is_none()));
+}
+
+#[test]
+fn a_false_alarm_needs_a_line_read_from_the_current_file() {
+    let shop = Shop::checked();
+    shop.write("app/guard.js", "export const guard = true;\n");
+    shop.ran("gitleaks", &[]);
+    let flaw = shop.finding("opengrep");
+    let mut person = Watching::default();
+    let claim = json!({"finding": flaw, "verdict": "does_not_hold", "why": "the guard blocks it"});
+    let cite = json!({
+        "finding": flaw, "verdict": "does_not_hold", "why": "the guard blocks it",
+        "file": "app/guard.js", "line": 1,
+    });
+    let mut other_line = cite.clone();
+    other_line["line"] = json!(2);
+    let sent = ask(
+        &shop,
+        &mut person,
+        vec![
+            ("read", json!({"file": "app/server.js"})),
+            ("assess", claim),
+            ("assess", cite.clone()),
+            ("read", json!({"file": "app/guard.js"})),
+            ("assess", other_line),
+        ],
+    );
+    assert!(sent[0].ok && sent[3].ok);
+    assert!(
+        !sent[1].ok && sent[1].text.contains("file and line"),
+        "{}",
+        sent[1].text
+    );
+    assert!(
+        !sent[2].ok && sent[2].text.contains("Read that line first"),
+        "{}",
+        sent[2].text
+    );
+    assert!(
+        !sent[4].ok && sent[4].text.contains("Read that line first"),
+        "{}",
+        sent[4].text
+    );
+
+    shop.write("app/guard.js", "export const guard = true; // changed\n");
+    let sent = ask(&shop, &mut person, vec![("assess", cite.clone())]);
+    assert!(
+        !sent[0].ok && sent[0].text.contains("Read that line first"),
+        "{}",
+        sent[0].text
+    );
+    let found = shop.engine().finding(shop.root(), &flaw).unwrap().finding;
+    assert!(found.opinion.is_none());
+
+    shop.ran("gitleaks", &[]);
+    let sent = ask(
+        &shop,
+        &mut person,
+        vec![("read", json!({"file": "app/guard.js"})), ("assess", cite)],
+    );
+    assert!(sent[1].ok, "{}", sent[1].text);
+    let found = shop.engine().finding(shop.root(), &flaw).unwrap().finding;
+    assert_eq!(
+        found.opinion.unwrap().why,
+        "app/guard.js:1 — the guard blocks it"
+    );
+
+    // The protection it rests on goes away, and the flawed file does not move.
+    shop.write("app/guard.js", "export const guard = false;\n");
+    let found = shop.engine().finding(shop.root(), &flaw).unwrap().finding;
+    assert!(found.opinion.is_none(), "{:?}", found.opinion);
 }
 
 #[test]
@@ -1382,7 +1460,10 @@ fn after_the_code_changes_the_ai_says_whether_its_suspicion_is_still_there() {
         "the file changed under the suspicion"
     );
     shop.ran("gitleaks", &[]);
-    let gone = json!({"finding": id, "verdict": "does_not_hold", "why": "the query is gone"});
+    let gone = json!({
+        "finding": id, "verdict": "does_not_hold", "why": "the query is gone",
+        "file": "app/server.js", "line": 1,
+    });
     let sent = ask(
         &shop,
         &mut person,

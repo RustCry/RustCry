@@ -7,6 +7,14 @@ use rustcry_core::finding::Finding;
 const PORTUGUESE: &[(&str, &str)] = &[
     // Why a call to the AI's tools failed.
     (
+        "For does_not_hold, give the file and line you read that shows why.",
+        "Para does_not_hold, indica o ficheiro e a linha que leste e que mostram porquê.",
+    ),
+    (
+        "For does_not_hold, give a file name and a line numbered 1 or more.",
+        "Para does_not_hold, indica um ficheiro e uma linha a partir de 1.",
+    ),
+    (
         "The arguments of this tool are not as described.",
         "Os argumentos da ferramenta não correspondem à sua descrição.",
     ),

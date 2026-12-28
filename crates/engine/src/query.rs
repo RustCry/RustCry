@@ -279,7 +279,7 @@ impl Engine {
         let notes = self.open_records(&project, &mut memory)?;
         let entries = project.opened.entries.clone();
         let declared = project.opened.declarations.clone();
-        let report = self.collect(project, &memory, None)?;
+        let report = self.collect(&project, &memory)?;
         let results = report
             .findings
             .into_iter()

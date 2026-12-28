@@ -4,7 +4,7 @@
 //! The engine accepts a suspicion only about a line it gave to the AI, as the
 //! file is now. Nothing here can remove or change what a tool reported.
 
-use crate::{Engine, EngineError, check};
+use crate::{Engine, EngineError, Report, check, reading::Project};
 use rustcry_core::{
     finding::{Finding, Observation, RunStatus, Severity},
     path::RelPath,
@@ -134,10 +134,17 @@ impl Engine {
     /// they were then, and those that changed since.
     pub fn ai_seen(&self, path: &Path) -> Result<(Vec<RelPath>, Vec<RelPath>), EngineError> {
         let project = self.read(path)?;
-        let memory = self.memory(&project)?;
+        self.ai_seen_for(&project)
+    }
+
+    pub(crate) fn ai_seen_for(
+        &self,
+        project: &Project,
+    ) -> Result<(Vec<RelPath>, Vec<RelPath>), EngineError> {
+        let memory = self.memory(project)?;
         let mut now = std::collections::BTreeMap::new();
         for (file, sha256) in memory.seen_files()? {
-            let current = crate::ai_read::listed(&project, &file)
+            let current = crate::ai_read::listed(project, &file)
                 .ok()
                 .and_then(|e| e.sha256.clone());
             *now.entry(file).or_insert(false) |= current.as_deref() == Some(sha256.as_str());
@@ -151,20 +158,10 @@ impl Engine {
     /// AI was shown as they are now. Both are empty until the tool that finds
     /// the addresses has run.
     pub fn ai_routes(&self, path: &Path) -> Result<(usize, Vec<RelPath>), EngineError> {
-        let answering: std::collections::BTreeSet<RelPath> = self
-            .findings(path)?
-            .findings
-            .into_iter()
-            .filter(|f| f.finding.module == ROUTES && !f.finding.path.as_bytes().is_empty())
-            .map(|f| f.finding.path)
-            .collect();
-        let (read, _) = self.ai_seen(path)?;
-        let all = answering.len();
-        let unread = answering
-            .into_iter()
-            .filter(|file| !read.contains(file))
-            .collect();
-        Ok((all, unread))
+        let project = self.read(path)?;
+        let report = self.findings_for(&project)?;
+        let (read, _) = self.ai_seen_for(&project)?;
+        Ok(routes_in(&report, &read))
     }
 
     /// Keeps a suspicion and gives back the id it is listed by.
@@ -230,4 +227,20 @@ impl Engine {
         memory.record_run(started, &check, &[observation], &[], &|_| false)?;
         Ok(id)
     }
+}
+
+pub(crate) fn routes_in(report: &Report, read: &[RelPath]) -> (usize, Vec<RelPath>) {
+    let answering: std::collections::BTreeSet<_> = report
+        .findings
+        .iter()
+        .filter(|f| f.finding.module == ROUTES && !f.finding.path.as_bytes().is_empty())
+        .map(|f| &f.finding.path)
+        .collect();
+    let all = answering.len();
+    let unread = answering
+        .into_iter()
+        .filter(|file| !read.contains(file))
+        .cloned()
+        .collect();
+    (all, unread)
 }

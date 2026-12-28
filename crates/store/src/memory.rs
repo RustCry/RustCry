@@ -114,6 +114,7 @@ CREATE TABLE autorun (
     Step::sql(crate::seen::SEEN),
     Step::sql(crate::opinions::OPINIONS),
     Step::sql(checks::ALL_READ),
+    Step::sql(crate::opinions::PROOFS),
 ];
 
 /// Readings take their place in line before the folder is listed. Those from

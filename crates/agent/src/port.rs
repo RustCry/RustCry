@@ -186,13 +186,16 @@ pub fn tools() -> Vec<ToolSpec> {
         ToolSpec {
             name: ASSESS,
             description: "After reading the line a tool's finding points at, say whether it holds \
-                          in this project: holds, does_not_hold or unsure, and why. It is shown \
-                          to the person beside the finding and removes nothing.",
+                          in this project: holds, does_not_hold or unsure, and why. For \
+                          does_not_hold, give the file and line you read that shows why the flaw \
+                          cannot happen. It is shown beside the finding and removes nothing.",
             arguments: object(
                 json!({
                     "finding": {"type": "string"},
                     "verdict": {"type": "string", "enum": ["holds", "does_not_hold", "unsure"]},
                     "why": {"type": "string"},
+                    "file": {"type": "string", "description": "Path or file number for does_not_hold"},
+                    "line": {"type": "integer", "minimum": 1, "description": "Line read for does_not_hold"},
                 }),
                 &["finding", "verdict", "why"],
             ),
@@ -282,6 +285,8 @@ struct Assess {
     finding: String,
     verdict: String,
     why: String,
+    file: Option<String>,
+    line: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -986,10 +991,27 @@ impl Port<'_> {
     fn assess(&mut self, asked: &Assess) -> Result<String, Refused> {
         let reading = Reading::from_name(asked.verdict.trim().to_ascii_lowercase().as_str())
             .ok_or("verdict is holds, does_not_hold or unsure.")?;
+        let evidence = if reading == Reading::DoesNotHold {
+            let (Some(file), Some(line)) = (asked.file.as_deref(), asked.line) else {
+                return Err("For does_not_hold, give the file and line you read that shows why.");
+            };
+            if file.trim().is_empty() || line == 0 {
+                return Err("For does_not_hold, give a file name and a line numbered 1 or more.");
+            }
+            Some((self.named(file)?, line))
+        } else {
+            None
+        };
         let why = self.filter.prose_line(&asked.why);
         let id = self
             .engine
-            .assess(self.root, asked.finding.trim(), reading, &why)
+            .assess(
+                self.root,
+                asked.finding.trim(),
+                reading,
+                &why,
+                evidence.as_ref().map(|(file, line)| (file, *line)),
+            )
             .map_err(|e| why_not(&e))?;
         self.person.saw(&Step::Assessed {
             id: id.clone(),

@@ -268,7 +268,7 @@ impl Engine {
             .to_vec();
         let memory = self.memory(&project)?;
         let secrets = self.secret_places(&project.opened.root)?;
-        let report = self.collect(project, &memory, None)?;
+        let report = self.collect(&project, &memory)?;
         let mut findings = report.findings;
         let more_findings = findings.len().saturating_sub(MOST_FINDINGS);
         findings.truncate(MOST_FINDINGS);

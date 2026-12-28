@@ -2,6 +2,7 @@
 //! It is shown beside the finding. Only a person rejects one.
 
 use crate::{AI_MODULE, Engine, EngineError, check, suspicions::tidy};
+use rustcry_core::{path::RelPath, text::redact_prose};
 use rustcry_store::StoredOpinion;
 use serde::Serialize;
 use std::path::Path;
@@ -52,13 +53,15 @@ impl Engine {
     /// Keeps the AI's reading of the finding `id`, when the AI was shown the
     /// code it is about, as it is now. Its own suspicions it reads again only
     /// after their file changed: then `holds` says the flaw is still there and
-    /// `does_not_hold` that it no longer is.
+    /// `does_not_hold` that it no longer is. A `does_not_hold` needs a cited
+    /// line shown to the AI from the current file.
     pub fn assess(
         &self,
         path: &Path,
         id: &str,
         reading: Reading,
         why: &str,
+        evidence: Option<(&RelPath, u32)>,
     ) -> Result<String, EngineError> {
         let why = tidy(why, WHY_CHARS);
         if why.is_empty() {
@@ -89,12 +92,29 @@ impl Engine {
         if !seen {
             return Err(EngineError::NotSeen);
         }
+        let mut proof = None;
+        let why = if reading == Reading::DoesNotHold {
+            let Some((file, line)) = evidence else {
+                return Err(EngineError::NotSeen);
+            };
+            let Some(sha256) = crate::ai_read::listed(&project, file)?.sha256.as_deref() else {
+                return Err(EngineError::NotSeen);
+            };
+            if line == 0 || !memory.was_seen(file, sha256, line)? {
+                return Err(EngineError::NotSeen);
+            }
+            proof = Some((file.clone(), sha256.to_owned()));
+            format!("{}:{line} — {why}", redact_prose(&file.display()))
+        } else {
+            why
+        };
         memory.keep_opinion(
             &StoredOpinion {
                 finding: found.id.clone(),
                 verdict: reading.as_str().to_owned(),
                 why,
                 sha256,
+                proof,
             },
             check::now_ms(),
         )?;
