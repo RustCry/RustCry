@@ -15,7 +15,13 @@ impl App {
         if self.leaving {
             return Action::Nothing;
         }
+        // Its links were dropped by what ran since: nothing would read them.
+        if self.data.impact.is_none() && self.data.error.is_none() {
+            self.findings.uses = None;
+        }
         if let Some((line, question)) = self.next_question.take() {
+            // The new turn is followed, not the start of the answer before.
+            self.session.reply = None;
             self.session.say(Tone::Typed, &line);
             return self.question(question);
         }
@@ -70,6 +76,8 @@ impl App {
             Tab::Notebook if self.data.notebook.is_none() => {
                 Some((Wanted::Notebook, Job::Notebook))
             }
+            // For the count on the tabs.
+            Tab::Notebook if findings => Some((Wanted::Findings, Job::Findings)),
             _ => None,
         };
         wanted.filter(|(what, _)| !self.failed.contains(what))
@@ -297,7 +305,7 @@ impl App {
         }
         let quiet = ended.as_ref().is_some_and(|b| b.quiet);
         // A warning about the job that ended no longer applies.
-        if self.armed.is_none() {
+        if self.armed.is_none() && !quiet {
             self.flash = None;
         }
         if let Some(busy) = ended.as_ref().filter(|b| b.ai) {
@@ -406,7 +414,9 @@ impl App {
             }
         }
         let added = self.session.log.len() - before;
-        self.session.reply = (added > 0 && !quiet).then_some(added);
+        if !quiet {
+            self.session.reply = (added > 0).then_some(added);
+        }
         if let Some(talk) = outcome.go_on {
             // The AI of now is done with: a new one takes the stored one up.
             self.end_conversation();

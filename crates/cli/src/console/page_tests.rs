@@ -901,3 +901,25 @@ fn the_pages_are_read_again_after_the_ai_answers() {
     })));
     assert!(matches!(app.next(), Action::Start(Job::Findings, _)));
 }
+
+#[test]
+fn a_waiting_question_is_neither_sent_nor_lost_when_the_person_stops() {
+    let mut app = full(Lang::En);
+    keys(&mut app, "is there a flaw here");
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    keys(&mut app, "and in the other file");
+    press(&mut app, KeyCode::Enter);
+    keys(&mut app, "a draft");
+    press(&mut app, KeyCode::Esc);
+    // The answer was already on its way when the stop was asked for.
+    app.receive(Message::Done(Box::new(Outcome {
+        answer: Some("No.".into()),
+        ..Outcome::default()
+    })));
+    assert!(!matches!(app.next(), Action::Start(Job::Ask(_), _)));
+    assert_eq!(app.session.editor.text(), "a draft");
+    press(&mut app, KeyCode::Up);
+    assert_eq!(app.session.editor.text(), "and in the other file");
+}

@@ -266,7 +266,7 @@ impl FindingsPage {
     }
 
     pub fn close(&mut self) {
-        self.open = None;
+        (self.open, self.uses) = (None, None);
     }
 
     /// Scrolls a finding in full, or moves through the list.

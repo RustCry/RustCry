@@ -254,6 +254,8 @@ impl CoveragePage {
                 };
                 // The structure reader does not look for flaws.
                 let found = last
+                    // A run that failed or was cut short found nothing out.
+                    .filter(|r| matches!(r.ended, "complete" | "partial"))
                     .filter(|_| m.capability != "structure")
                     .and(data.report.as_ref())
                     .map(|report| {
@@ -261,7 +263,7 @@ impl CoveragePage {
                             .findings
                             .iter()
                             .filter(|f| f.finding.module == m.name && f.id == f.cause)
-                            .filter(|f| f.rejected.is_none() && !f.stale)
+                            .filter(|f| f.rejected.is_none())
                             .count()
                             .to_string()
                     })

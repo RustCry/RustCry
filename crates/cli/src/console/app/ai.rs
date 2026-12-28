@@ -269,13 +269,18 @@ impl App {
             self.data.impact = None;
             self.failed.clear();
         }
-        // Nothing more is sent after a stop or a failure: the line goes back
-        // to the box.
-        if (busy.dropped || outcome.stopped || outcome.error.is_some())
+        // Nothing more is sent after a stop or a failure, even when the answer
+        // was already on its way: the line goes back to the box, or else stays
+        // in the history for the arrows to bring back.
+        let stopped = busy.stop.load(Ordering::SeqCst);
+        if (stopped || busy.dropped || outcome.stopped || outcome.error.is_some())
             && let Some((line, _)) = self.next_question.take()
-            && self.session.editor.is_empty()
         {
-            self.session.editor.set(&line);
+            if self.session.editor.is_empty() {
+                self.session.editor.set(&line);
+            } else {
+                self.session.remember(&line);
+            }
         }
         if busy.dropped {
             return;
