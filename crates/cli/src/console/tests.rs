@@ -100,7 +100,8 @@ fn the_first_screen_says_where_it_is_and_what_to_type() {
     let wide = screen(&mut app, 120, 48);
     for part in [
         "/projects/shop",
-        "/open",
+        "/check",
+        "/audit",
         "? help",
         "or / to see the commands",
         "▓",

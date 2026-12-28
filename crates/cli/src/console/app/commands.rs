@@ -43,6 +43,17 @@ impl App {
                 | Command::Map
                 | Command::Tools
         );
+        // A question written while the AI works waits its turn, in sight.
+        if let Command::Ask(question) = &command
+            && self.next_question.is_none()
+            && self.busy.as_ref().is_some_and(|b| b.ai && !b.dropped)
+        {
+            let said = format!("{} {line}", self.t("  next:", "  a seguir:"));
+            self.session.say(Tone::Quiet, &said);
+            self.next_question = Some((line, question.clone()));
+            self.session.editor.clear();
+            return Action::Nothing;
+        }
         if needs_engine && self.occupied() {
             // The line stays in the box, to be sent when this is over.
             let text = self.t(

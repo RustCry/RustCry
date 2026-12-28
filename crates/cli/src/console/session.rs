@@ -748,21 +748,38 @@ fn welcome(
     lines.push(Line::raw(""));
     let start = [
         (
-            "/open",
+            "/check",
             theme.t(
-                "reads it, nothing in it is run",
-                "lê a pasta, sem correr nada dela",
+                "looks for flaws with the tools",
+                "procura falhas com as ferramentas",
             ),
         ),
-        ("/check", theme.t("looks for flaws", "procura falhas")),
+        (
+            "/audit",
+            theme.t("investigates with an AI", "investiga com a IA"),
+        ),
+        (
+            theme.t("or ask", "ou pergunta"),
+            theme.t("write and press Enter", "escreve e carrega em Enter"),
+        ),
         ("/help", theme.t("commands and keys", "comandos e teclas")),
     ];
     lines.extend(start.iter().map(|(command, what)| {
         Line::from(vec![
-            Span::styled(format!("{command:<8}"), theme.title()),
+            Span::styled(format!("{command:<13}"), theme.title()),
             Span::styled((*what).to_owned(), theme.dim()),
         ])
     }));
+    lines.push(Line::raw(""));
+    let said = theme.t(
+        "Nothing in the folder is run. With the AI, filtered parts of it leave this computer: it asks first.",
+        "Nada da pasta é executado. Com a IA, partes filtradas dela saem deste computador: pergunta antes.",
+    );
+    lines.extend(
+        wrap(said, usize::from(area.width.saturating_sub(1)))
+            .into_iter()
+            .map(|l| Line::styled(l, theme.dim())),
+    );
     let (now, before) = found;
     if now + before > 0 {
         lines.push(Line::raw(""));

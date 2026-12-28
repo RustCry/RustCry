@@ -269,6 +269,14 @@ impl App {
             self.data.status = None;
             self.failed.clear();
         }
+        // Nothing more is sent after a stop or a failure: the line goes back
+        // to the box.
+        if (busy.dropped || outcome.stopped || outcome.error.is_some())
+            && let Some((line, _)) = self.next_question.take()
+            && self.session.editor.is_empty()
+        {
+            self.session.editor.set(&line);
+        }
         if busy.dropped {
             return;
         }

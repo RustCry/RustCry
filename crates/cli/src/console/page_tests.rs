@@ -853,3 +853,36 @@ fn a_page_is_read_while_the_ai_works_and_the_ai_goes_on() {
     assert!(app.busy.is_some());
     assert!(!app.is_aside(&stop));
 }
+
+#[test]
+fn a_question_written_while_the_ai_works_waits_and_is_not_sent_after_a_stop() {
+    let asking = || {
+        let mut app = full(Lang::En);
+        keys(&mut app, "is there a flaw here");
+        press(&mut app, KeyCode::Enter);
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::Enter);
+        keys(&mut app, "and in the other file");
+        assert!(matches!(press(&mut app, KeyCode::Enter), Action::Nothing));
+        assert!(app.session.editor.is_empty());
+        app
+    };
+
+    let mut app = asking();
+    app.receive(Message::Done(Box::new(Outcome {
+        answer: Some("No.".into()),
+        ..Outcome::default()
+    })));
+    let Action::Start(Job::Ask(question), _) = app.next() else {
+        panic!("the second question is not sent");
+    };
+    assert_eq!(question, "and in the other file");
+
+    let mut app = asking();
+    app.receive(Message::Done(Box::new(Outcome {
+        stopped: true,
+        ..Outcome::default()
+    })));
+    assert!(!matches!(app.next(), Action::Start(Job::Ask(_), _)));
+    assert_eq!(app.session.editor.text(), "and in the other file");
+}

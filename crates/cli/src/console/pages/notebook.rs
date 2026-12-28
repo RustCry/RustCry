@@ -27,14 +27,14 @@ pub struct NotebookPage {
 /// The records that can be picked, in the order they are shown.
 fn records(resume: &Resume) -> Vec<&Note> {
     resume
-        .profile
+        .goal
         .iter()
-        .chain(&resume.profile_draft)
-        .chain(&resume.goal)
         .chain(&resume.todo)
+        .chain(resume.decisions.iter().map(|d| &d.note))
         .chain(&resume.questions)
         .chain(&resume.notes)
-        .chain(resume.decisions.iter().map(|d| &d.note))
+        .chain(&resume.profile)
+        .chain(&resume.profile_draft)
         .collect()
 }
 
@@ -132,44 +132,79 @@ impl NotebookPage {
         let mut focus = None;
         let mut at = 0;
         let decisions: Vec<&Note> = resume.decisions.iter().map(|d| &d.note).collect();
-        let sections: [(&str, Vec<&Note>, &str); 6] = [
-            (
-                theme.t("What the project is", "O que é o projeto"),
-                resume.profile.iter().chain(&resume.profile_draft).collect(),
-                theme.t(
-                    "Not said yet. /profile <text> writes it.",
-                    "Ainda não dito. /profile <texto> escreve.",
-                ),
-            ),
+        // Where the work was left comes first; what is empty and only extra is
+        // not listed.
+        let sections: [(&str, Vec<&Note>, Option<&str>); 6] = [
             (
                 theme.t("What the work is for", "Para que é o trabalho"),
                 resume.goal.iter().collect(),
-                theme.t("Not said yet. g writes it.", "Ainda não dito. g escreve."),
+                Some(theme.t("Not said yet. g writes it.", "Ainda não dito. g escreve.")),
             ),
             (
                 theme.t("To do", "Por fazer"),
                 resume.todo.iter().collect(),
-                theme.t("Nothing. t adds.", "Nada. t acrescenta."),
-            ),
-            (
-                theme.t("Questions", "Perguntas"),
-                resume.questions.iter().collect(),
-                theme.t("None. q adds.", "Nenhuma. q acrescenta."),
-            ),
-            (
-                theme.t("Notes", "Notas"),
-                resume.notes.iter().collect(),
-                theme.t("None. n adds.", "Nenhuma. n acrescenta."),
+                Some(theme.t("Nothing. t adds.", "Nada. t acrescenta.")),
             ),
             (
                 theme.t("Decisions", "Decisões"),
                 decisions,
-                theme.t("None.", "Nenhuma."),
+                Some(theme.t("None.", "Nenhuma.")),
+            ),
+            (
+                theme.t("Questions", "Perguntas"),
+                resume.questions.iter().collect(),
+                None,
+            ),
+            (
+                theme.t("Notes", "Notas"),
+                resume.notes.iter().collect(),
+                None,
+            ),
+            (
+                theme.t("What the project is", "O que é o projeto"),
+                resume.profile.iter().chain(&resume.profile_draft).collect(),
+                None,
             ),
         ];
+        let mut head: Vec<Line<'static>> = Vec::new();
+        let since = &resume.since;
+        let changed = format!(
+            "{} {} {}, {} {}, {} {}.",
+            theme.t("Since last time:", "Desde a última vez:"),
+            since.added.len(),
+            theme.t("new files", "ficheiros novos"),
+            since.changed.len(),
+            theme.t("changed", "alterados"),
+            since.removed.len(),
+            theme.t("gone", "apagados"),
+        );
+        if since.compared_with == "nothing" {
+            let text = theme.t(
+                "Nothing to compare with yet.",
+                "Ainda não há com que comparar.",
+            );
+            head.extend(paragraph(text, 0, width, theme.dim()));
+        } else {
+            head.extend(paragraph(&changed, 0, width, theme.dim()));
+        }
+        let unknown = since.not_seen + since.not_compared;
+        if unknown > 0 {
+            let text = format!(
+                "{unknown} {}",
+                theme.t(
+                    "file(s) not looked at or not compared: whether they changed is not known.",
+                    "ficheiro(s) por ver ou por comparar: não se sabe se mudaram.",
+                )
+            );
+            head.extend(paragraph(&text, 0, width, theme.colours.yellow()));
+        }
+        head.push(Line::raw(""));
         for (title, list, empty) in sections {
+            if list.is_empty() && empty.is_none() {
+                continue;
+            }
             lines.push(Line::styled(title.to_owned(), theme.title()));
-            if list.is_empty() {
+            if let Some(empty) = empty.filter(|_| list.is_empty()) {
                 lines.push(Line::styled(format!("  {empty}"), theme.dim()));
             }
             for record in list {
@@ -224,38 +259,14 @@ impl NotebookPage {
                 }
             }
             lines.push(Line::raw(""));
+            // Under the goal: what changed since the work was left.
+            lines.append(&mut head);
         }
-        let since = &resume.since;
-        let changed = format!(
-            "{} {} {}, {} {}, {} {}.",
-            theme.t("Since last time:", "Desde a última vez:"),
-            since.added.len(),
-            theme.t("new files", "ficheiros novos"),
-            since.changed.len(),
-            theme.t("changed", "alterados"),
-            since.removed.len(),
-            theme.t("gone", "apagados"),
+        let text = theme.t(
+            "n note · q question · /profile <text> says what the project is",
+            "n nota · q pergunta · /profile <texto> diz o que é o projeto",
         );
-        if since.compared_with == "nothing" {
-            let text = theme.t(
-                "Nothing to compare with yet.",
-                "Ainda não há com que comparar.",
-            );
-            lines.extend(paragraph(text, 0, width, theme.dim()));
-        } else {
-            lines.extend(paragraph(&changed, 0, width, theme.dim()));
-        }
-        let unknown = since.not_seen + since.not_compared;
-        if unknown > 0 {
-            let text = format!(
-                "{unknown} {}",
-                theme.t(
-                    "file(s) not looked at or not compared: whether they changed is not known.",
-                    "ficheiro(s) por ver ou por comparar: não se sabe se mudaram.",
-                )
-            );
-            lines.extend(paragraph(&text, 0, width, theme.colours.yellow()));
-        }
+        lines.extend(paragraph(text, 0, width, theme.dim()));
         if self.picked >= last {
             focus = focus.map(|f| f.start..lines.len());
         }

@@ -56,7 +56,8 @@ Looking for flaws
   suspicion already lists, or what the person rejected.
 
 How to answer
-- It is read in a terminal. Be short: what matters most first, at most about 20 lines unless asked.
+- It is read in a terminal. Be short: what matters most first. About 20 lines for a plain question;
+  an investigation may take more, one line for each thing found.
 - Say what was found as a numbered list, one flaw each: the first line in **bold** says in plain
   words what someone could do; under it, indented, the file and line in `backticks` and one or two
   sentences. Leave an empty line between items.

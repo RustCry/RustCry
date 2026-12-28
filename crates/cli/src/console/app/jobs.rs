@@ -15,6 +15,10 @@ impl App {
         if self.leaving {
             return Action::Nothing;
         }
+        if let Some((line, question)) = self.next_question.take() {
+            self.session.say(Tone::Typed, &line);
+            return self.question(question);
+        }
         match self.missing() {
             Some((what, job)) => {
                 let text = self.t("reading", "a ler").to_owned();

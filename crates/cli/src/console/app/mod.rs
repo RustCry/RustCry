@@ -130,6 +130,9 @@ pub enum Action {
 const REVEAL: Duration = Duration::from_millis(600);
 
 pub struct App {
+    /// A question written while the AI worked, as typed and as it is sent.
+    /// It goes when the answer is in.
+    next_question: Option<(String, String)>,
     pub folder: PathBuf,
     pub settings: Settings,
     /// Where the settings are written, when there is such a place.
@@ -190,6 +193,7 @@ impl App {
             session: Session::default(),
             findings: FindingsPage::default(),
             coverage: CoveragePage::default(),
+            next_question: None,
             notebook: NotebookPage::default(),
             data: Data::default(),
             numbers: Numbers::default(),
