@@ -1,0 +1,57 @@
+# RustCry
+
+RustCry is an early-stage, open-source, modular cybersecurity platform written in Rust for the Linux terminal. Its first use is auditing the source code of your own project.
+
+RustCry reads a folder and runs scanner modules on a copy in isolated Podman containers with networking disabled. The built-in modules look for exposed secrets, known vulnerabilities in dependencies, and selected risky code patterns, and collect information about routes and code structure. RustCry keeps a per-project memory of findings and investigation work and can produce a report on findings, confidence, and gaps in coverage.
+
+An optional AI investigation uses Claude Code or Codex through a restricted, read-only interface that masks secrets in the material it exposes. The selected provider receives your question and filtered project excerpts through your account.
+
+## Requirements and build
+
+- Linux, Rust stable (1.95 or newer), Cargo, and a C toolchain for bundled SQLite.
+- Rootless Podman for scanning. Module setup uses the network to download images and data.
+- For AI investigations, an installed and authenticated Claude Code or Codex CLI. Codex is the default. You can choose the provider in the RustCry console settings.
+
+Build and install the `rustcry` executable from the repository root.
+
+```sh
+cargo install --locked --path crates/cli
+```
+
+## First audit
+
+Set `PROJECT` to the folder of your own project. This walkthrough installs all built-in modules, which requires x86-64 Linux.
+
+1. Download the modules and their data, then read the project folder.
+
+   ```sh
+   rustcry modules install --all
+   rustcry open "$PROJECT"
+   ```
+
+2. Run the installed scanners and review their findings. A `check` exit code of `1` means the scan reported findings.
+
+   ```sh
+   rustcry check "$PROJECT"
+   rustcry findings "$PROJECT"
+   ```
+
+3. Optionally, investigate access controls with your configured AI provider.
+
+   ```sh
+   rustcry audit "$PROJECT" --focus access
+   ```
+
+4. Print the report. This works without an AI provider.
+
+   ```sh
+   rustcry report "$PROJECT"
+   ```
+
+RustCry never runs or modifies the code it audits and never declares a project safe. Findings and coverage depend on the modules, rules, and files examined.
+
+Planned work includes testing a running copy (DAST) and sharing an investigation.
+
+## License
+
+[Apache-2.0](LICENSE)
