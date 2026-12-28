@@ -16,6 +16,7 @@ pub mod fake;
 mod filter;
 mod mcp;
 mod port;
+mod process;
 mod talk;
 
 pub use audit::{FOCUSES, Focus};

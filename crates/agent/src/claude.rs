@@ -13,11 +13,11 @@
 
 use crate::{
     Cancel, Language, Piece, Provider, ProviderError, Question, Tools,
-    codex::{
-        MOST_TOOL_CALLS, Received, SAID_CHARS, SILENCE, TICK, end, failure, find, inside,
-        outside_of, read_lines, room, write_lines,
-    },
     mcp::{self, Channel, SERVER},
+    process::{
+        self, MOST_TOOL_CALLS, Received, SAID_CHARS, SILENCE, TICK, failure, find, inside,
+        outside_of, read_lines, room,
+    },
 };
 use rustcry_core::text::sanitize_short;
 use serde_json::{Value, json};
@@ -25,11 +25,11 @@ use std::{
     env,
     ffi::{OsStr, OsString},
     fs::OpenOptions,
-    io::{BufReader, ErrorKind, Write},
+    io::{BufReader, Write},
     net::Shutdown,
     os::unix::{fs::OpenOptionsExt, net::UnixStream},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::Child,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -126,12 +126,7 @@ impl Claude {
         language: Language,
         bridge: Vec<OsString>,
     ) -> Result<Self, ProviderError> {
-        let unusable = |words: &str| ProviderError::Unavailable(words.to_owned());
-        let data = std::path::absolute(data)
-            .map_err(|_| unusable("the data folder of RustCry has no usable name"))?;
-        let project = project
-            .canonicalize()
-            .map_err(|_| unusable("the folder of the project cannot be opened"))?;
+        let (data, project) = process::folders(data, project)?;
         let path = env::var_os("PATH").unwrap_or_default();
         let program = find(named.as_ref(), &path, &project, "claude", PROGRAM_VARIABLE)?;
         let path = outside_of(&path, &project);
@@ -181,11 +176,11 @@ impl Claude {
     }
 
     fn start(&self, question: &Question<'_>) -> Result<Link, ProviderError> {
-        let unavailable = |what: &str, error: &std::io::Error| {
-            ProviderError::Unavailable(format!("{what}: {}", error.kind()))
-        };
         let channel = |error: std::io::Error| {
-            unavailable("the channel for the tools of the AI cannot be made", &error)
+            ProviderError::Unavailable(format!(
+                "the channel for the tools of the AI cannot be made: {}",
+                error.kind()
+            ))
         };
         let environment = self.passed_on()?;
         let room = room(&self.data)?;
@@ -195,7 +190,7 @@ impl Claude {
             .map_err(channel)?;
         let names: Vec<String> = question.tools.iter().map(|t| ours(t.name)).collect();
 
-        let mut command = Command::new(&self.program);
+        let mut command = process::command(&self.program, &self.path, &room);
         command
             .args(["-p", "--verbose"])
             .args(["--input-format", "stream-json"])
@@ -221,28 +216,8 @@ impl Claude {
         if let Some(model) = &self.asked {
             command.args(["--model", model]);
         }
-        command
-            .env_clear()
-            .env("PATH", &self.path)
-            .envs(TOLD)
-            .envs(environment)
-            .current_dir(&room)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            // It can hold paths and addresses of this computer.
-            .stderr(Stdio::null());
-        let mut tries = 0;
-        let mut child = loop {
-            match command.spawn() {
-                Ok(child) => break child,
-                // A program that was just written can still be held open.
-                Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && tries < 20 => {
-                    tries += 1;
-                    thread::sleep(TICK);
-                }
-                Err(e) => return Err(unavailable("the claude program could not be started", &e)),
-            }
-        };
+        command.envs(TOLD).envs(environment);
+        let mut child = process::spawn(&mut command, "claude")?;
         let (events, incoming) = mpsc::sync_channel(8);
         let (outgoing, queued) = mpsc::channel::<String>();
         let stdin = child.stdin.take();
@@ -265,12 +240,12 @@ impl Claude {
             stop: Arc::clone(&stop),
             _channel: folder,
         };
-        let (Some(mut stdin), Some(stdout)) = (stdin, stdout) else {
+        let (Some(stdin), Some(stdout)) = (stdin, stdout) else {
             return Err(ProviderError::Unavailable(
                 "the claude program has no input or output".to_owned(),
             ));
         };
-        thread::spawn(move || write_lines(&mut stdin, queued));
+        process::start_writer(stdin, queued);
         let told = events.clone();
         thread::spawn(move || {
             read_lines(&mut BufReader::new(stdout), |line| {
@@ -403,8 +378,7 @@ impl Drop for Link {
             // It may already be closed.
             let _ = bridge.shutdown(Shutdown::Both);
         }
-        let outgoing = &mut self.outgoing;
-        end(&mut self.child, || *outgoing = None);
+        process::end(&mut self.child, &mut self.outgoing);
     }
 }
 
@@ -485,10 +459,7 @@ impl Link {
             "role": "user",
             "content": [{"type": "text", "text": question.text}],
         }});
-        if let Some(outgoing) = &self.outgoing {
-            // A program that is gone is noticed when reading.
-            let _ = outgoing.send(format!("{message}\n"));
-        }
+        process::send(&self.outgoing, &message);
         let failed = |words: &str| Err(ProviderError::Failed(words.to_owned()));
         // Calls that arrived before the list of what was loaded.
         let mut waiting = Vec::new();

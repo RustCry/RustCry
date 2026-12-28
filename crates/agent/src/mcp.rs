@@ -9,7 +9,7 @@
 
 use crate::{
     ProviderError, Question, ToolResult, Tools,
-    codex::{Received, TICK, inside, read_lines},
+    process::{Received, TICK, inside, read_lines},
 };
 use rustcry_core::text::hex;
 use serde_json::{Value, json};
