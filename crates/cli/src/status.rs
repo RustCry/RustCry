@@ -146,7 +146,7 @@ fn next_in_shell(next: NextStep) -> &'static str {
         }
         NextStep::Audit => "`rustcry audit`: no AI has read the code yet",
         NextStep::ReadTheRest => {
-            "`rustcry ask . \"go on with what you have not read\"`: there are files it has not read"
+            "`rustcry ask . --continue \"go on with what you have not read\"`: there are files it has not read"
         }
         NextStep::Confirm => {
             "`rustcry status` to see what the AI took the project to be, \

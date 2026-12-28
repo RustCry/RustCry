@@ -4,7 +4,7 @@ RustCry is an early-stage, open-source, modular cybersecurity platform written i
 
 RustCry reads a folder and runs scanner modules on a copy in isolated Podman containers with networking disabled. The built-in modules look for exposed secrets, known vulnerabilities in dependencies, and selected risky code patterns, and collect information about routes and code structure. RustCry keeps a per-project memory of findings and investigation work and can produce a report on findings, confidence, and gaps in coverage.
 
-An optional AI investigation uses Claude Code or Codex through a restricted, read-only interface that masks secrets in the material it exposes. The selected provider receives your question and filtered project excerpts through your account.
+An optional AI investigation uses Claude Code or Codex through a restricted interface that masks secrets in the material it exposes. It cannot change the audited project or run commands in it; it can keep notes and suspicions in RustCry's own memory and ask for the scanners to be run. The selected provider receives your question and filtered project excerpts through your account.
 
 ## Requirements and build
 
@@ -33,7 +33,7 @@ Set `PROJECT` to the folder of your own project. This walkthrough installs all b
    rustcry open "$PROJECT"
    ```
 
-2. Run the installed scanners and review their findings. A `check` exit code of `1` means the scan reported findings.
+2. Run the installed scanners and review their findings. A `check` exit code of `1` means the scan reported findings, and `2` that it was not complete; what did finish can still be reviewed.
 
    ```sh
    rustcry check "$PROJECT"

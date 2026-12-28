@@ -7,8 +7,8 @@ type Key = (&'static str, &'static str, &'static str);
 pub const KEYS: &[Key] = &[
     (
         "← →, Tab, Shift+Tab",
-        "other tab (arrows only with an empty box)",
-        "outra aba (as setas só com a caixa vazia)",
+        "other tab (arrows need an empty box; Tab completes an open menu)",
+        "outra aba (setas só com a caixa vazia; Tab completa o menu aberto)",
     ),
     (
         "Esc",
@@ -25,7 +25,11 @@ pub const KEYS: &[Key] = &[
         "scroll; hold Shift and drag to select text",
         "deslocar; para selecionar, Shift e arrastar",
     ),
-    ("?", "this help", "esta ajuda"),
+    (
+        "?",
+        "this help, with an empty box",
+        "esta ajuda, com a caixa vazia",
+    ),
 ];
 
 pub const SESSION: &[Key] = &[

@@ -29,7 +29,6 @@ impl Spec {
             "<text>" => "<texto>",
             "<path>" => "<pasta>",
             "<name>" => "<nome>",
-            "<address> [--files]" => "<endereço> [--files]",
             "[number]" => "[número]",
             "[text | ok]" => "[texto | ok]",
             "[file]" => "[ficheiro]",

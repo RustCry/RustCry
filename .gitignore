@@ -12,6 +12,8 @@
 *.sqlite
 *.sqlite3
 *.db
+*.db-*
+*.db.*
 *.log
 *.pcap
 *.pcapng

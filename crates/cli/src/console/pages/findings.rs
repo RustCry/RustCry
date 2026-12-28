@@ -441,6 +441,18 @@ impl FindingsPage {
         let mut lines: Vec<Line<'static>> = Vec::new();
         let mut focus = None;
         let mut before = None;
+        // A list of addresses alone must not read as a list of flaws.
+        if self.filter == Filter::All
+            && !list.is_empty()
+            && list.iter().all(|f| group(f) != Group::Open)
+        {
+            let text = theme.t(
+                "No flaw to look at. This only covers what was looked at.",
+                "Nenhuma falha para ver. Isto só vale para o que foi visto.",
+            );
+            lines.extend(paragraph(text, 0, width, Style::new()));
+            lines.push(Line::raw(""));
+        }
         for (at, f) in list.iter().enumerate() {
             let here = at == self.picked;
             let heading = heading(f, theme);
