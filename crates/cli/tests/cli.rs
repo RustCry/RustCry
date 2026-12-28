@@ -102,15 +102,24 @@ fn a_project_cannot_provide_packs_or_data() {
     let home = TempDir::new().unwrap();
     fs::create_dir_all(project.path().join("packs/evil")).unwrap();
     fs::write(project.path().join("packs/evil/pack.toml"), "not a pack").unwrap();
-    // A relative data folder is ignored, so the project cannot take its place.
-    let out = Command::new(env!("CARGO_BIN_EXE_rustcry"))
-        .args(["open", ".", "--json"])
-        .current_dir(project.path())
-        .env("RUSTCRY_HOME", ".")
-        .env("XDG_DATA_HOME", home.path())
-        .output()
-        .unwrap();
-    assert_eq!(out.status.code(), Some(0));
+    let open = |ours: &str| {
+        Command::new(env!("CARGO_BIN_EXE_rustcry"))
+            .args(["open", ".", "--json"])
+            .current_dir(project.path())
+            .env("RUSTCRY_HOME", ours)
+            .env("XDG_DATA_HOME", home.path())
+            .output()
+            .unwrap()
+    };
+    // A relative data folder would be the project's. It is refused, and the
+    // usual memory is not written in its place.
+    let out = open(".");
+    assert_eq!(out.status.code(), Some(2), "{}", everything_printed(&out));
+    assert_eq!(json(&out)["error"]["code"], "data_dir");
+    assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
+    // Nor are the packs of the project taken.
+    let out = open("");
+    assert_eq!(out.status.code(), Some(0), "{}", everything_printed(&out));
     assert_eq!(
         json(&out)["data"]["packs"],
         serde_json::json!([["base", 1]])

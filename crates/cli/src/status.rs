@@ -34,17 +34,23 @@ pub(crate) fn words(status: &Status, lang: Lang, console: bool) -> String {
     let _ = writeln!(out, "{}: {tools}", t("Tools", "Ferramentas"));
     let _ = writeln!(
         out,
-        "{}: {} {}, {} {} ({} {}), {} {}",
+        "{}: {} {}, {} {}, {} {}",
         t("Open", "Em aberto"),
         status.tools,
         t("from the tools", "das ferramentas"),
         status.suspicions,
         t("suspected by the AI", "suspeitas da IA"),
-        status.high,
-        t("of them high", "destas altas"),
         status.rejected,
         t("rejected", "rejeitadas")
     );
+    if status.high > 0 {
+        let _ = writeln!(
+            out,
+            "{}: {}",
+            t("Of high severity, from both", "De gravidade alta, ao todo"),
+            status.high
+        );
+    }
     if status.to_confirm + status.gone > 0 {
         let _ = writeln!(
             out,

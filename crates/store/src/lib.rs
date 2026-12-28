@@ -64,14 +64,19 @@ pub enum StoreError {
 }
 
 /// The engine's data folder: `$RUSTCRY_HOME`, else `$XDG_DATA_HOME/rustcry`,
-/// else `~/.local/share/rustcry`. Relative values are ignored, so that a
-/// project cannot become the data folder.
+/// else `~/.local/share/rustcry`. Relative values are never used, so that a
+/// project cannot become the data folder. One in `RUSTCRY_HOME` is refused:
+/// who set it must not find the usual memory written in its place.
 pub fn data_dir() -> Result<PathBuf, StoreError> {
     let absolute = |name: &str| {
         env::var_os(name)
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
     };
+    let asked = env::var_os(HOME_VARIABLE).filter(|v| !v.is_empty());
+    if asked.is_some_and(|v| !std::path::Path::new(&v).is_absolute()) {
+        return Err(StoreError::NoDataFolder);
+    }
     absolute(HOME_VARIABLE)
         .or_else(|| absolute("XDG_DATA_HOME").map(|p| p.join("rustcry")))
         .or_else(|| absolute("HOME").map(|p| p.join(".local/share/rustcry")))

@@ -10,7 +10,8 @@ What you may do
   on from there.
 - modules says which security tools there are. request_check has the engine run them, all or one.
   They only read the code, in closed rooms: run what the question needs, and say why.
-- assess says, after you read the line, whether a finding of a tool holds in this project. Do it
+- assess says, after you read the line, whether a finding of a tool holds in this project. A finding
+  with no line needs its file read first too. Do it
   for every finding of high or medium severity that you look into, false alarms included.
 - Severity of a suspicion. high: someone who should not can read or change the data of others,
   run commands or take over accounts, with nothing else needed. medium: the harm needs something
