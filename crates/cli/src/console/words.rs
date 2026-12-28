@@ -215,19 +215,6 @@ const PORTUGUESE: &[(&str, &str)] = &[
         "[hidden: this file changed since a secret was found in it; check again]",
         "[escondido: este ficheiro mudou desde que se achou um segredo nele; verifica outra vez]",
     ),
-    // Why a program of the computer cannot be run closed off.
-    (
-        "bubblewrap (bwrap) is not installed",
-        "o bubblewrap (bwrap) não está instalado",
-    ),
-    (
-        "systemd-run is not here to limit what a program may use",
-        "não há systemd-run para limitar o que um programa pode gastar",
-    ),
-    (
-        "this system does not let an ordinary user make the closed room",
-        "este sistema não deixa um utilizador comum fazer a sala fechada",
-    ),
     // What a tool reads while it runs.
     (
         "the text of the files in the copy",
@@ -353,124 +340,8 @@ const PORTUGUESE: &[(&str, &str)] = &[
     ),
     // What an address of the person's own answered.
     (
-        "The answer says which software runs the application.",
-        "A resposta diz que programa corre a aplicação.",
-    ),
-    (
-        "A cookie can be read by the scripts of the page (no HttpOnly).",
-        "Um cookie pode ser lido pelos scripts da página (falta HttpOnly).",
-    ),
-    (
-        "A cookie is not kept from being sent by other sites (no SameSite=Lax or Strict).",
-        "Um cookie não está protegido de ser enviado por outros sites (falta SameSite=Lax ou Strict).",
-    ),
-    (
-        "A made-up site was let in to read the answers with the session of who visits.",
-        "Um site inventado foi autorizado a ler as respostas com a sessão de quem visita.",
-    ),
-    (
-        "Every site and the session are both allowed, which browsers refuse.",
-        "Permite todos os sites e também a sessão, o que os navegadores recusam.",
-    ),
-    (
-        "A browser may take the answer for another kind of file (no nosniff).",
-        "O navegador pode tomar a resposta por outro tipo de ficheiro (falta nosniff).",
-    ),
-    (
-        "The page does not limit which scripts may run in it (no Content-Security-Policy).",
-        "A página não limita que scripts podem correr nela (falta Content-Security-Policy).",
-    ),
-    (
-        "Another site can show the page inside its own and steer clicks.",
-        "Outro site pode mostrar a página dentro da sua e desviar cliques.",
-    ),
-    (
-        "not an address: write it as http://localhost:8000/page",
-        "isso não é um endereço: escreve como http://localhost:8000/pagina",
-    ),
-    (
-        "https addresses cannot be looked at yet",
-        "ainda não sei ver endereços https",
-    ),
-    (
-        "only addresses of this machine or of your private network are looked at: localhost, or a private address in numbers",
-        "só vejo endereços deste computador ou da tua rede privada: localhost, ou um endereço privado em números",
-    ),
-    (
-        "what answered there is not a web server",
-        "o que respondeu ali não é um servidor web",
-    ),
-    (
         "folders of libraries and built files are looked at only in part",
         "as pastas de bibliotecas e de ficheiros gerados só se veem em parte",
-    ),
-    (
-        "The page's script policy lets any script, or any written in the page, run.",
-        "A política de scripts da página deixa correr qualquer script, ou qualquer um escrito nela.",
-    ),
-    (
-        "This answer is not a page that is shown, so the protections of pages were not checked.",
-        "Esta resposta não é uma página que se mostre: as proteções de páginas não foram verificadas.",
-    ),
-    (
-        "This answer is not an HTML page, so the protections of pages were not checked.",
-        "Esta resposta não é uma página HTML: as proteções de páginas não foram verificadas.",
-    ),
-    (
-        "Turn off the version banner of the server or framework.",
-        "Desliga o anúncio da versão no servidor ou na base da aplicação.",
-    ),
-    (
-        "Mark the cookie HttpOnly where it is set.",
-        "Marca o cookie como HttpOnly onde ele é criado.",
-    ),
-    (
-        "Add SameSite=Lax or Strict where the cookie is set.",
-        "Junta SameSite=Lax ou Strict onde o cookie é criado.",
-    ),
-    (
-        "Let in only your own sites, from a fixed list; never repeat the one that asks.",
-        "Deixa entrar só os teus sites, de uma lista fixa; nunca repitas o que pergunta.",
-    ),
-    (
-        "Name the sites that may ask with the session, or do not allow the session.",
-        "Diz que sites podem perguntar com a sessão, ou não permitas a sessão.",
-    ),
-    (
-        "Send the header X-Content-Type-Options: nosniff.",
-        "Envia o cabeçalho X-Content-Type-Options: nosniff.",
-    ),
-    (
-        "Send a Content-Security-Policy that starts from default-src 'self'.",
-        "Envia um Content-Security-Policy que comece em default-src 'self'.",
-    ),
-    (
-        "Take * and 'unsafe-inline' out of the script policy, or use nonces.",
-        "Tira * e 'unsafe-inline' da política de scripts, ou usa nonces.",
-    ),
-    (
-        "Add frame-ancestors 'none' (or 'self') to the Content-Security-Policy.",
-        "Junta frame-ancestors 'none' (ou 'self') ao Content-Security-Policy.",
-    ),
-    (
-        "The application hands out its version history (/.git): the code, and what was ever in it, can be taken.",
-        "A aplicação entrega o /.git: pode levar-se o código e o seu histórico.",
-    ),
-    (
-        "Do not serve the folder that holds .git, or refuse every name that starts with a dot.",
-        "Não sirvas a pasta que tem o .git, ou recusa todos os nomes começados por ponto.",
-    ),
-    (
-        "The application hands out its settings file (/.env), where passwords and keys are usually kept.",
-        "A aplicação entrega o /.env, onde costumam estar palavras-passe e chaves.",
-    ),
-    (
-        "Move it out of the served folder, and change every password and key it held.",
-        "Tira-o da pasta servida e muda todas as palavras-passe e chaves que lá estavam.",
-    ),
-    (
-        "/.env and /.git are only asked of this machine: use localhost",
-        "O /.env e o /.git só se pedem a este computador: usa localhost",
     ),
     // A key the help names.
     ("Mouse wheel", "Roda do rato"),
@@ -487,10 +358,6 @@ const PORTUGUESE: &[(&str, &str)] = &[
     (
         "the folder of the project cannot be opened",
         "não se pode abrir a pasta do projeto",
-    ),
-    (
-        "the folder for temporary files has no usable name",
-        "a pasta dos ficheiros temporários não tem um nome que sirva",
     ),
     (
         "the codex program has no input or output",
