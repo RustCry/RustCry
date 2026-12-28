@@ -26,6 +26,16 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
+  msrv:
+    name: Oldest supported Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.95 --profile minimal
+      - run: cargo +1.95 check --workspace --all-targets --locked
+
   cargo-deny:
     name: Dependency policy
     runs-on: ubuntu-latest
@@ -37,7 +47,6 @@ jobs:
 
   podman:
     name: Podman integration tests
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,4 +60,4 @@ jobs:
           podman pull ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           podman pull ghcr.io/owasp-noir/noir@sha256:98a4d0e90fd424fd8469f9610cbbec4490b683cebaf5d6a978591785892cda29
           podman pull ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
-      - run: cargo test -- --ignored
+      - run: cargo test --workspace --locked -- --ignored
