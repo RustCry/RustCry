@@ -25,7 +25,7 @@ use std::{
     io::ErrorKind,
     os::unix::{
         ffi::{OsStrExt, OsStringExt},
-        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     },
     path::{Path, PathBuf},
     thread,
@@ -232,6 +232,7 @@ fn connect(file: &Path, steps: &[Step], copies_from: i64) -> Result<Connection, 
         .create(true)
         .mode(0o600)
         .open(file)?;
+    close_to_others(file, 0o600)?;
     let started = Instant::now();
     loop {
         match prepare(file, steps, copies_from) {
@@ -329,6 +330,14 @@ fn prepare(file: &Path, steps: &[Step], copies_from: i64) -> Result<Connection, 
 /// Creates a folder that only its owner can read.
 fn private_dir(path: &Path) -> std::io::Result<()> {
     DirBuilder::new().recursive(true).mode(0o700).create(path)
+}
+
+/// What was made before, or copied from elsewhere, may be readable by others.
+fn close_to_others(path: &Path, mode: u32) -> std::io::Result<()> {
+    if std::fs::metadata(path)?.permissions().mode() & 0o077 != 0 {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
+    }
+    Ok(())
 }
 
 fn registry(data_dir: &Path) -> Result<Connection, StoreError> {
@@ -462,6 +471,7 @@ impl Memory {
             )?;
             let folder = data_dir.join("projects").join(&project.id);
             private_dir(&folder)?;
+            close_to_others(&folder, 0o700)?;
             let in_use = lock_file(&folder)?;
             in_use.lock_shared()?;
             // It may have been deleted while this one waited.

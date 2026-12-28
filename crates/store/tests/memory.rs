@@ -1397,3 +1397,23 @@ fn a_folder_with_conversations_is_not_replaced_by_a_moved_memory() {
     let moved = Memory::move_to(data.path(), &gone, here.path(), true);
     assert!(matches!(moved, Err(rustcry_store::StoreError::HasOwnWork)));
 }
+
+#[test]
+fn memory_left_readable_by_others_is_closed_again() {
+    let data = TempDir::new().unwrap();
+    Memory::open(data.path(), Path::new("/p")).unwrap();
+    let projects = data.path().join("projects");
+    let folder = fs::read_dir(projects)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let file = folder.join("project.db");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    Memory::open(data.path(), Path::new("/p")).unwrap();
+    for path in [folder, file] {
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o077, 0);
+    }
+}
