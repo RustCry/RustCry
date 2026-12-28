@@ -87,8 +87,7 @@ impl Engine {
             .iter()
             .any(|c| c.state == State::Partial && c.reason.contains("files changed"));
         let current: Vec<_> = report
-            .findings
-            .iter()
+            .things()
             .filter(|f| {
                 // A suspicion that was seen to be still there counts again.
                 let still = f
@@ -104,15 +103,13 @@ impl Engine {
             .iter()
             .filter(|f| f.finding.module != AI_MODULE)
             .collect();
-        let changed_under = report
-            .findings
-            .iter()
-            .filter(|f| f.stale && f.rejected.is_none() && f.finding.module == AI_MODULE);
-        let to_confirm = changed_under
-            .clone()
-            .filter(|f| f.opinion.is_none())
-            .count();
+        let changed_under: Vec<_> = report
+            .things()
+            .filter(|f| f.stale && f.rejected.is_none() && f.finding.module == AI_MODULE)
+            .collect();
+        let to_confirm = changed_under.iter().filter(|f| f.opinion.is_none()).count();
         let gone = changed_under
+            .iter()
             .filter(|f| {
                 f.opinion
                     .as_ref()
@@ -142,11 +139,7 @@ impl Engine {
             suspicions: current.len() - tools.len(),
             to_confirm,
             gone,
-            rejected: report
-                .findings
-                .iter()
-                .filter(|f| f.rejected.is_some())
-                .count(),
+            rejected: report.things().filter(|f| f.rejected.is_some()).count(),
             high: current
                 .iter()
                 .filter(|f| f.finding.severity == Severity::High)

@@ -42,9 +42,9 @@ impl Data {
 /// How many flaws are to look at now, and how many are from before and to be
 /// confirmed. One count, used everywhere.
 pub fn counts(report: &Report) -> (usize, usize) {
-    let flaws = report.findings.iter().filter(|f| {
-        f.id == f.cause && f.rejected.is_none() && f.finding.severity != Severity::Info
-    });
+    let flaws = report
+        .things()
+        .filter(|f| f.rejected.is_none() && f.finding.severity != Severity::Info);
     let (before, now): (Vec<_>, Vec<_>) = flaws.partition(|f| f.stale);
     (now.len(), before.len())
 }

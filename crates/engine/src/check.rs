@@ -260,6 +260,12 @@ fn cause_key(item: &Listed, module: Option<&Module>) -> (bool, bool, String, Vec
 }
 
 impl Report {
+    /// One result for each thing to deal with. Everything that is counted is
+    /// counted from these, so that every screen says the same number.
+    pub fn things(&self) -> impl Iterator<Item = &Listed> {
+        self.findings.iter().filter(|f| f.id == f.cause)
+    }
+
     /// How many different things there are to deal with, current and not.
     pub fn causes(&self) -> usize {
         self.findings

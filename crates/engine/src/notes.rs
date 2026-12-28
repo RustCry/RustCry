@@ -577,7 +577,7 @@ impl Engine {
         let root = project.root.clone();
         let report = self.collect(project, &memory, None)?;
         let mut results = Results::default();
-        for item in report.findings.iter().filter(|f| concerns(&f.finding.path)) {
+        for item in report.things().filter(|f| concerns(&f.finding.path)) {
             if item.rejected.is_some() {
                 results.rejected += 1;
             } else if item.stale {

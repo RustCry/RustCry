@@ -313,3 +313,42 @@ fn status_does_not_count_an_ai_suspicion_as_a_scanner_run() {
     assert_eq!(status.next, NextStep::Check);
     assert!(engine.resume_whole(path).unwrap().runs.is_empty());
 }
+
+#[test]
+fn every_place_counts_two_reports_of_one_thing_as_one() {
+    let (data, project) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (data, root) = (data.path(), project.path());
+    fs::write(root.join("app.py"), "debug = True\n").unwrap();
+    module(data, "scanner");
+    let rules = RuleSet::builtin().unwrap();
+    let opened = rustcry_intake::open(root, &rules, &Limits::default(), Some(data)).unwrap();
+    let sha256 = opened.entries.iter().find_map(|e| e.sha256.clone());
+    let said = |message: &str| Observation {
+        finding: Finding {
+            module: "scanner".into(),
+            rule: "debug".into(),
+            title: "Debug is on".into(),
+            severity: Severity::High,
+            path: RelPath::from_bytes("app.py"),
+            line: Some(1),
+            message: Some(message.into()),
+        },
+        file_sha256: sha256.clone(),
+        anchor: None,
+    };
+    remember(
+        data,
+        root,
+        "scanner",
+        RunStatus::Complete,
+        &[said("one way to say it"), said("another way")],
+    );
+
+    let engine = Engine::new(data.to_path_buf(), Vec::new());
+    let report = engine.findings(root).unwrap();
+    assert_eq!((report.findings.len(), report.causes()), (2, 1));
+    let status = engine.status(root).unwrap();
+    assert_eq!((status.tools, status.high), (1, 1));
+    let results = engine.resume_whole(root).unwrap().results;
+    assert_eq!(results.open + results.to_confirm, 1, "{results:?}");
+}
