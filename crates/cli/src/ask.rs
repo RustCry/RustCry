@@ -59,6 +59,8 @@ fn text(asked: &Asked) -> String {
 /// The person, who answered beforehand and reads what happens as it happens.
 struct Told {
     allow_check: bool,
+    /// What the console was told: the tools of RustCry need no yes.
+    may_check: bool,
     steps: Vec<String>,
 }
 
@@ -71,6 +73,9 @@ impl Told {
 
 impl Person for Told {
     fn approve(&mut self, request: &CheckRequest) -> bool {
+        if self.may_check && !request.own {
+            return true;
+        }
         self.say(format!(
             "the AI asks to run the security tools over this project; its reason, not verified: {}",
             sanitize(&request.why)
@@ -197,7 +202,8 @@ pub fn run(
         eprintln!("Its last questions and answers are sent again, filtered again.");
     }
     let mut person = Told {
-        allow_check: args.allow_check || chosen.ai_may_check,
+        allow_check: args.allow_check,
+        may_check: chosen.ai_may_check,
         steps: Vec::new(),
     };
     let answer = conversation

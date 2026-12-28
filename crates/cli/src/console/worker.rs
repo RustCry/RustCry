@@ -147,6 +147,8 @@ pub enum Message {
     /// reply that is dropped means no.
     Approve {
         why: String,
+        /// A module the person added would run too: that is always asked.
+        own: bool,
         reply: mpsc::Sender<bool>,
     },
     /// The AI starts again, without what was said before.

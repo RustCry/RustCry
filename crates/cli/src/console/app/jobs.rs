@@ -164,7 +164,7 @@ impl App {
         match message {
             Message::Progress(step) => self.progress(step),
             Message::Ai(step) => self.ai_step(&step),
-            Message::Approve { why, reply } => self.approve(&why, reply),
+            Message::Approve { why, own, reply } => self.approve(&why, own, reply),
             Message::Forgot => {
                 if self.listening() {
                     let text = self.t(

@@ -279,19 +279,27 @@ fn own_module(data: &Path) {
 }
 
 #[test]
-fn the_built_in_checks_run_without_asking() {
-    let why = json!({"why": "to read the files"});
-    let mut console = Console::with_packs(Mind::Uses(vec![("request_check", why)]), &["no-packs"]);
-    console.say("is there a flaw?");
-    console.yes();
-    console.hear();
-    assert!(console.app.ask.is_none());
-    let shown = console.screen();
-    for part in [
-        "the AI runs the security tools",
-        "the check could not run: there is no folder of packs",
-    ] {
-        assert!(shown.contains(part), "{part}: {shown}");
+fn the_built_in_checks_wait_for_a_yes_unless_the_person_said_they_may_run() {
+    for allowed in [false, true] {
+        let why = json!({"why": "to read the files"});
+        let mut console =
+            Console::with_packs(Mind::Uses(vec![("request_check", why)]), &["no-packs"]);
+        console.app.settings.ai_may_check = allowed;
+        console.say("is there a flaw?");
+        console.yes();
+        console.hear();
+        assert_eq!(console.app.ask.is_some(), !allowed);
+        if !allowed {
+            console.yes();
+            console.hear();
+        }
+        let shown = console.screen();
+        for part in [
+            "the AI runs the security tools",
+            "the check could not run: there is no folder of packs",
+        ] {
+            assert!(shown.contains(part), "{allowed} {part}: {shown}");
+        }
     }
 }
 

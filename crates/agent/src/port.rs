@@ -857,17 +857,17 @@ impl Port<'_> {
         if only.is_some_and(|only| !modules.iter().any(|m| m.name == only)) {
             return Err("There is no such module: ask for modules.");
         }
-        // Those of the engine only read, in a closed room, and run by
-        // themselves; one of the person's waits for their yes.
+        // Whoever answers says whether those of the engine, which only read in
+        // a closed room, may run without asking.
         let own = modules
             .iter()
             .any(|m| only.is_none_or(|only| m.name == only) && m.source != Source::BuiltIn);
-        if !own {
-            self.person.saw(&Step::Running { why });
-        } else if !self.person.approve(&CheckRequest { why }) {
+        let running = why.clone();
+        if !self.person.approve(&CheckRequest { why, own }) {
             self.check_refused = true;
             return Err("The person said no. Nothing was run.");
         }
+        self.person.saw(&Step::Running { why: running });
         if self.cancel.is_cancelled() {
             return Err("The person cancelled.");
         }

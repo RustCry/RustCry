@@ -46,7 +46,7 @@ Set `PROJECT` to the folder of your own project. This walkthrough installs all b
    rustcry audit "$PROJECT" --focus access --account codex --allow-send
    ```
 
-   Nothing is sent to an AI provider without your yes: `--allow-send` here, or the answer given once in the console.
+   Nothing is sent to an AI provider without your yes: `--allow-send` here, or the answer given once in the console. The AI also needs a yes before it runs the scanners: add `--allow-check`.
 
 4. Print the report. This works without an AI provider.
 

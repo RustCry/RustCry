@@ -330,6 +330,7 @@ impl Person for Relay<'_> {
         let (reply, answer) = mpsc::channel();
         let asked = Message::Approve {
             why: request.why.clone(),
+            own: request.own,
             reply,
         };
         // A console that is gone, or drops the question, has not said yes.

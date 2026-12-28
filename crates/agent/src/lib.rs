@@ -124,6 +124,8 @@ pub struct CheckRequest {
     /// Why, in the words of the AI: not verified, and safe to print on one
     /// line.
     pub why: String,
+    /// Some of what would run is a module the person added.
+    pub own: bool,
 }
 
 /// Something the AI did, to show the person. Every text is safe to print on one

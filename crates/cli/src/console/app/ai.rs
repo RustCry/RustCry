@@ -223,7 +223,7 @@ impl App {
     }
 
     /// The AI asks for a check: the person is asked, starting at "no".
-    pub(super) fn approve(&mut self, why: &str, reply: mpsc::Sender<bool>) {
+    pub(super) fn approve(&mut self, why: &str, own: bool, reply: mpsc::Sender<bool>) {
         let wanted = self.listening()
             && !self.leaving
             && self
@@ -232,6 +232,10 @@ impl App {
                 .is_some_and(|b| !b.stop.load(Ordering::SeqCst));
         if !wanted {
             let _ = reply.send(false);
+            return;
+        }
+        if self.settings.ai_may_check && !own {
+            let _ = reply.send(true);
             return;
         }
         let text = self.t(
