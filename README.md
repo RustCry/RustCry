@@ -18,6 +18,10 @@ Build and install the `rustcry` executable from the repository root.
 cargo install --locked --path crates/cli
 ```
 
+## Console
+
+Run `rustcry` inside a project folder, or `rustcry console <folder>`. It has four tabs: the session, where you type commands or ask the AI; findings; coverage, which says what was and was not looked at; and a notebook. Press `?` on any tab for its keys.
+
 ## First audit
 
 Set `PROJECT` to the folder of your own project. This walkthrough installs all built-in modules, which requires x86-64 Linux.
