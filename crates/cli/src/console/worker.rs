@@ -135,6 +135,8 @@ impl Job {
 #[derive(Debug)]
 pub enum Message {
     Progress(Progress),
+    /// A page read while the AI works is over.
+    Read(Box<Outcome>),
     /// Something the AI did.
     Ai(Step),
     /// The AI asks for a check: the answer goes back through `reply`, and a
@@ -521,6 +523,7 @@ pub fn start(
     lang: Lang,
     stop: Arc<AtomicBool>,
     send: mpsc::Sender<Message>,
+    done: fn(Box<Outcome>) -> Message,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let progress = send.clone();
@@ -539,7 +542,7 @@ pub fn start(
         .unwrap_or_else(|_| {
             failed("Something broke inside RustCry while doing this. It is a fault.".to_owned())
         });
-        let _ = send.send(Message::Done(Box::new(outcome)));
+        let _ = send.send(done(Box::new(outcome)));
     })
 }
 

@@ -178,6 +178,8 @@ pub struct App {
     pub busy: Option<Busy>,
     /// Asked for while something was being read, to run right after.
     queued: Option<(String, Job)>,
+    /// A page being read while the AI works.
+    aside: Option<Busy>,
     /// What could not be read, not to be tried again until something changes.
     failed: Vec<Wanted>,
     /// The finding whose page could not be read.
@@ -220,6 +222,7 @@ impl App {
             unsettled: None,
             busy: None,
             queued: None,
+            aside: None,
             failed: Vec::new(),
             failed_detail: None,
             armed: None,
@@ -283,7 +286,7 @@ impl App {
     /// The job that reads what the page in front is missing, if it is free.
     pub fn next(&mut self) -> Action {
         if self.busy.is_some() {
-            return Action::Nothing;
+            return self.read_aside();
         }
         // What was asked for runs even on the way out: it may be a note.
         if let Some((what, job)) = self.queued.take() {
@@ -292,6 +295,40 @@ impl App {
         if self.leaving {
             return Action::Nothing;
         }
+        match self.missing() {
+            Some((what, job)) => {
+                let text = self.t("reading", "a ler").to_owned();
+                self.begin(text, job, Some(what))
+            }
+            None => Action::Nothing,
+        }
+    }
+
+    /// The AI can work for minutes: the pages do not wait for it to be read.
+    fn read_aside(&mut self) -> Action {
+        if self.aside.is_some() || self.leaving || !self.busy.as_ref().is_some_and(|b| b.ai) {
+            return Action::Nothing;
+        }
+        let Some((what, job)) = self.missing() else {
+            return Action::Nothing;
+        };
+        let text = self.t("reading", "a ler").to_owned();
+        let main = self.busy.take();
+        let action = self.begin(text, job, Some(what));
+        self.aside = self.busy.take();
+        self.busy = main;
+        action
+    }
+
+    /// Whether the job that stops with `stop` runs beside another.
+    pub fn is_aside(&self, stop: &Arc<AtomicBool>) -> bool {
+        self.aside
+            .as_ref()
+            .is_some_and(|b| Arc::ptr_eq(&b.stop, stop))
+    }
+
+    /// What the page in front shows and does not have yet.
+    fn missing(&self) -> Option<(Wanted, Job)> {
         let findings = self.data.report.is_none() && !self.data.unchecked;
         let wanted = match self.tab {
             Tab::Session if findings => Some((Wanted::Findings, Job::Findings)),
@@ -305,13 +342,7 @@ impl App {
             }
             _ => None,
         };
-        match wanted {
-            Some((what, job)) if !self.failed.contains(&what) => {
-                let text = self.t("reading", "a ler").to_owned();
-                self.begin(text, job, Some(what))
-            }
-            _ => Action::Nothing,
-        }
+        wanted.filter(|(what, _)| !self.failed.contains(what))
     }
 
     fn missing_detail(&self) -> Option<(Wanted, Job)> {
@@ -1231,6 +1262,10 @@ impl App {
         // It may have kept a note, or had the project checked.
         self.data.notebook = None;
         if busy.checked {
+            // What is being read may be from before the check.
+            if let Some(read) = &mut self.aside {
+                read.stale = true;
+            }
             (self.data.report, self.data.unchecked) = (None, false);
             (self.data.map, self.data.tools) = (None, None);
             (self.data.detail, self.data.impact) = (None, None);
@@ -1476,7 +1511,7 @@ impl App {
                 self.failed.clear();
                 self.failed_detail = None;
                 self.end_conversation();
-                if let Some(busy) = &mut self.busy {
+                for busy in [&mut self.busy, &mut self.aside].into_iter().flatten() {
                     busy.stale = true;
                 }
                 let now = format!(
@@ -1512,6 +1547,12 @@ impl App {
                 }
             }
             Message::Done(outcome) => self.done(*outcome),
+            Message::Read(outcome) => {
+                let main = self.busy.take();
+                self.busy = self.aside.take();
+                self.done(*outcome);
+                self.busy = main;
+            }
         }
     }
 

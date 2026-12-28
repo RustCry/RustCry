@@ -837,3 +837,28 @@ fn status_tools_distinguishes_podman_not_answering_from_podman_missing() {
         }
     }
 }
+
+#[test]
+fn a_page_is_read_while_the_ai_works_and_the_ai_goes_on() {
+    let mut app = App::new("/projects/shop".into(), settings(Lang::En), None);
+    assert!(matches!(app.next(), Action::Start(Job::Findings, _)));
+    app.receive(Message::Done(Box::new(Outcome {
+        report: Some(sample()),
+        ..Outcome::default()
+    })));
+    keys(&mut app, "is there a flaw here");
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.busy.is_some(), "{}", screen(&mut app, 100, 20));
+
+    app.go(Tab::Notebook);
+    let Action::Start(Job::Notebook, stop) = app.next() else {
+        panic!("the notebook waits for the AI");
+    };
+    assert!(app.is_aside(&stop));
+    app.receive(Message::Read(Box::default()));
+    // The question is still with the AI.
+    assert!(app.busy.is_some());
+    assert!(!app.is_aside(&stop));
+}

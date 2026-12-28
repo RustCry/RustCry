@@ -102,6 +102,11 @@ impl Talks {
                 self.ask(app.conversation, &app.folder, chosen, asked);
             }
             job => {
+                let done = if app.is_aside(&stop) {
+                    Message::Read
+                } else {
+                    Message::Done
+                };
                 worker::start(
                     self.engine.clone(),
                     app.folder.clone(),
@@ -109,6 +114,7 @@ impl Talks {
                     lang,
                     stop,
                     self.send.clone(),
+                    done,
                 );
             }
         }
