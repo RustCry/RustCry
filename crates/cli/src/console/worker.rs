@@ -1,5 +1,6 @@
 //! The engine work, on its own thread, so that the screen never freezes.
 
+use super::pages::setup::Found;
 use super::words;
 use super::{pages::coverage::ago_in, settings::Lang};
 use rustcry_agent::Step;
@@ -78,6 +79,12 @@ pub enum Job {
     OfferForget(String),
     /// Deletes the conversation of this name.
     Forget(String),
+    /// What the first screens show: the programs of AI, the models of the
+    /// chosen one and, when asked, whether the rooms of the tools work.
+    Look {
+        program: String,
+        rooms: bool,
+    },
 }
 
 impl Job {
@@ -131,6 +138,7 @@ impl Job {
                 | Self::Notebook
                 | Self::Detail { .. }
                 | Self::Impact(_)
+                | Self::Look { .. }
         )
     }
 }
@@ -191,6 +199,9 @@ pub struct Outcome {
     pub tools: Option<Tools>,
     pub notebook: Option<Resume>,
     pub status: Option<Status>,
+    pub found: Option<Found>,
+    /// The model that answered, and what the answer used when it is known.
+    pub used: Option<(String, Option<rustcry_agent::Usage>)>,
     /// A download to ask about.
     pub offer: Option<String>,
     /// What the AI answered.
@@ -494,6 +505,29 @@ fn run(
             })
         }
         Job::Doctor => said(crate::doctor::text(&engine.doctor())),
+        Job::Look { program, rooms } => {
+            let (project, data) = (folder, engine.data_dir());
+            let accounts = crate::console::settings::ai_programs(std::env::var_os("PATH"))
+                .into_iter()
+                .map(|name| {
+                    let logged = rustcry_agent::logged_in(&name, project, data);
+                    (name, logged)
+                })
+                .collect();
+            let models = if program.is_empty() {
+                Vec::new()
+            } else {
+                rustcry_agent::models(&program, project, data)
+            };
+            Outcome {
+                found: Some(Found {
+                    accounts,
+                    models,
+                    rooms: rooms.then(|| engine.rooms_ready()),
+                }),
+                ..Outcome::default()
+            }
+        }
         // The conversation thread serves this one.
         Job::Ask(_) => Outcome::default(),
         Job::Talks => said(listed(&engine.conversations(folder)?, lang)),

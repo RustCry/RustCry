@@ -39,6 +39,10 @@ impl App {
                 | Command::Clear
                 | Command::Quit
                 | Command::Settings
+                | Command::Setup
+                | Command::Account
+                | Command::Model(_)
+                | Command::Effort(_)
                 | Command::Findings
                 | Command::Map
                 | Command::Tools
@@ -78,6 +82,25 @@ impl App {
         match command {
             Command::Help => self.overlay = Some(Overlay::Help { scroll: 0 }),
             Command::Settings => self.overlay = Some(Overlay::Settings { picked: 0 }),
+            Command::Setup => return self.set_up(false, SetupStep::Language),
+            Command::Account => {
+                let action = self.set_up(false, SetupStep::Ai);
+                return match action {
+                    Action::Nothing => self.look(false),
+                    action => action,
+                };
+            }
+            Command::Model(None) | Command::Effort(None) => {
+                return self.set_up(false, SetupStep::Model);
+            }
+            Command::Model(Some(model)) => {
+                self.settings.ai_model = model;
+                self.said_choice();
+            }
+            Command::Effort(Some(effort)) => {
+                self.settings.ai_effort = effort;
+                self.said_choice();
+            }
             Command::Clear => {
                 self.session.clear();
                 self.end_conversation();
@@ -229,5 +252,21 @@ impl App {
                 self.session.say(Tone::Error, &text);
             }
         }
+    }
+
+    fn said_choice(&mut self) {
+        self.keep_settings();
+        let or = |value: &str| match value {
+            "" => self.t("that of the account", "o da conta").to_owned(),
+            chosen => sanitize_short(chosen, 60),
+        };
+        let text = format!(
+            "{} {} · {} {}",
+            self.t("Model:", "Modelo:"),
+            or(&self.settings.ai_model),
+            self.t("effort:", "esforço:"),
+            or(&self.settings.ai_effort),
+        );
+        self.session.say(Tone::Quiet, &text);
     }
 }

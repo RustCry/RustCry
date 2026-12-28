@@ -4,6 +4,7 @@ use crate::console::{
     command,
     draw::{Theme, scrolled, wrap},
     keys,
+    pages::setup::{self, Setup},
     settings::{Bar, ColourChoice, Lang, Settings, ai_programs},
 };
 use ratatui::{
@@ -14,11 +15,12 @@ use ratatui::{
 };
 
 /// How many settings there are.
-pub const SETTINGS: usize = 9;
+pub const SETTINGS: usize = 11;
 
 pub enum Overlay {
     Help { scroll: usize },
     Settings { picked: usize },
+    Setup(Box<Setup>),
 }
 
 /// Moves to the next or the previous choice of one setting.
@@ -51,6 +53,16 @@ pub fn change(settings: &mut Settings, which: usize, forward: bool) {
         5 => settings.mouse = !settings.mouse,
         6 => settings.animations = !settings.animations,
         7 => settings.hints = !settings.hints,
+        9 => settings.ai_may_check = !settings.ai_may_check,
+        10 => {
+            let at = setup::MEMORY
+                .iter()
+                .position(|m| *m == settings.tool_memory_mib)
+                .unwrap_or(0);
+            let step = if forward { 1 } else { setup::MEMORY.len() - 1 };
+            let next = setup::MEMORY.get((at + step) % setup::MEMORY.len());
+            settings.tool_memory_mib = next.copied().unwrap_or(0);
+        }
         _ => {
             // None at all is one of the choices.
             let mut all = vec![String::new()];
@@ -81,6 +93,7 @@ pub fn draw_settings(
             theme.t("no", "não")
         }
     };
+    let memory = setup::memory_words(settings.tool_memory_mib, theme);
     let rows: [(&str, &str); SETTINGS] = [
         (
             theme.t("Language", "Idioma"),
@@ -127,6 +140,18 @@ pub fn draw_settings(
                 settings.ai_program.as_str()
             },
         ),
+        (
+            theme.t("The AI runs the tools", "A IA corre as ferramentas"),
+            if settings.ai_may_check {
+                theme.t("without asking", "sem perguntar")
+            } else {
+                theme.t("after asking", "depois de perguntar")
+            },
+        ),
+        (
+            theme.t("Memory for each tool", "Memória por ferramenta"),
+            memory.as_str(),
+        ),
     ];
     let mut lines = vec![
         Line::styled(theme.t("Settings", "Definições").to_owned(), theme.title()),
@@ -159,8 +184,8 @@ pub fn draw_settings(
     }
     lines.push(Line::raw(""));
     let note = theme.t(
-        "With the wheel scrolling, hold Shift and drag to select text. Kept for the next time.",
-        "Com a roda a deslocar, para selecionar texto segura Shift e arrasta. Fica guardado.",
+        "Model and effort of the AI: /model and /effort. All the first screens again: /setup. With the wheel scrolling, hold Shift to select text.",
+        "Modelo e esforço da IA: /model e /effort. Todos os ecrãs iniciais outra vez: /setup. Com a roda a deslocar, segura Shift para selecionar texto.",
     );
     lines.extend(
         wrap(note, usize::from(area.width.saturating_sub(2)))

@@ -636,3 +636,12 @@ fn the_steps_fold_away_and_the_turn_reads_as_one() {
     let shown = screen(&mut console.app, 100, 30);
     assert!(shown.contains("the AI read the summary"), "{shown}");
 }
+
+#[test]
+fn after_an_answer_the_model_that_gave_it_is_said() {
+    let mut console = Console::new(Mind::Uses(vec![("brief", json!({}))]));
+    console.say("is the login safe?");
+    console.yes();
+    console.hear();
+    assert!(console.screen().contains("  scripted"));
+}

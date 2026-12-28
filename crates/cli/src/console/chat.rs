@@ -263,6 +263,9 @@ impl Talk {
                     }
                 }
             };
+            if outcome.answer.is_some() {
+                outcome.used = self.open.as_ref().map(|(_, ai)| (ai.model(), ai.usage()));
+            }
             let open = self.open.as_ref().map(|(conversation, _)| conversation);
             outcome.talking = open.and_then(|c| c.id()).map(str::to_owned);
             outcome.taken_up = over || open.is_some_and(|c| !c.brings_history(true));

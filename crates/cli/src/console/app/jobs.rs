@@ -5,6 +5,10 @@ use super::*;
 impl App {
     /// The job that reads what the page in front is missing, if it is free.
     pub fn next(&mut self) -> Action {
+        // Nothing of a page is read while the first screens are open.
+        if matches!(self.overlay, Some(Overlay::Setup(_))) && self.queued.is_none() {
+            return Action::Nothing;
+        }
         if self.busy.is_some() {
             return self.read_aside();
         }
@@ -160,6 +164,14 @@ impl App {
         self.note(Tone::Warning, text.to_owned());
     }
 
+    /// What was looked at for the first screens.
+    fn looked(&mut self, found: Found) {
+        if let Some(Overlay::Setup(setup)) = &mut self.overlay {
+            let rooms = found.rooms.or(setup.found.as_ref().and_then(|f| f.rooms));
+            setup.found = Some(Found { rooms, ..found });
+        }
+    }
+
     pub fn receive(&mut self, message: Message) {
         match message {
             Message::Progress(step) => self.progress(step),
@@ -298,6 +310,10 @@ impl App {
     }
 
     pub(super) fn done(&mut self, outcome: Outcome) {
+        let mut outcome = outcome;
+        if let Some(found) = outcome.found.take() {
+            self.looked(found);
+        }
         let ended = self.busy.take();
         if ended.as_ref().is_some_and(|b| b.stale) {
             // It was about the folder left behind.

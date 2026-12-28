@@ -33,6 +33,8 @@ impl Spec {
             "[text | ok]" => "[texto | ok]",
             "[file]" => "[ficheiro]",
             "[focus]" => "[foco]",
+            "[name]" => "[nome]",
+            "[level]" => "[nível]",
             "[delete <number>]" => "[delete <número>]",
             other => other,
         }
@@ -189,6 +191,30 @@ pub const COMMANDS: &[Spec] = &[
         "language, colours and use",
         "idioma, cores e forma de usar",
     ),
+    spec(
+        "setup",
+        "",
+        "set up again: language, AI, tools",
+        "configurar: idioma, IA e ferramentas",
+    ),
+    spec(
+        "account",
+        "",
+        "choose which AI and account",
+        "escolher a IA e a conta",
+    ),
+    spec(
+        "model",
+        "[name]",
+        "choose the model of the AI",
+        "escolher o modelo da IA",
+    ),
+    spec(
+        "effort",
+        "[level]",
+        "how long the AI thinks",
+        "quanto tempo a IA pensa",
+    ),
     spec("help", "", "commands and keys", "comandos e teclas"),
     spec("quit", "", "leave", "sair"),
 ];
@@ -196,6 +222,11 @@ pub const COMMANDS: &[Spec] = &[
 /// What a line asks for.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
+    /// The first screens, from the start or from the choice of the AI.
+    Setup,
+    Account,
+    Model(Option<String>),
+    Effort(Option<String>),
     Open,
     Check(Option<String>),
     /// Have the AI investigate; without a focus, say which there are.
@@ -293,6 +324,7 @@ pub fn parse(line: &str, lang: Lang) -> Result<Command, String> {
             lang.pick("takes nothing after it.", "não leva nada a seguir.")
         ));
     }
+    let given = || (!rest.is_empty()).then(|| rest.to_owned());
     Ok(match spec.name {
         "open" => Command::Open,
         "audit" => Command::Audit((!rest.is_empty()).then(|| rest.to_owned())),
@@ -327,6 +359,10 @@ pub fn parse(line: &str, lang: Lang) -> Result<Command, String> {
         "doctor" => Command::Doctor,
         "clear" => Command::Clear,
         "settings" => Command::Settings,
+        "setup" => Command::Setup,
+        "account" => Command::Account,
+        "model" => Command::Model(given()),
+        "effort" => Command::Effort(given()),
         "quit" => Command::Quit,
         _ => Command::Help,
     })

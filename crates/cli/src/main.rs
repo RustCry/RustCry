@@ -249,7 +249,8 @@ fn console(engine: &Engine, path: &std::path::Path, json: bool) -> Result<ExitCo
 }
 
 fn dispatch(cli: &Cli, command: &Command) -> Result<ExitCode, Failure> {
-    let engine = Engine::from_environment(cli.packs.clone())?;
+    let engine = Engine::from_environment(cli.packs.clone())?
+        .with_tool_memory(console::chosen().tool_memory_mib);
     let (engine, json) = (&engine, cli.json);
     match command {
         Command::Console { path } => console(engine, path, json),

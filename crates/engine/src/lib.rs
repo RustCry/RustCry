@@ -205,13 +205,26 @@ impl EngineError {
 pub struct Engine {
     data: PathBuf,
     packs: Vec<PathBuf>,
+    /// Memory of the room of each tool, in MiB; zero leaves what it asks for.
+    tool_memory: u32,
 }
 
 impl Engine {
     /// An engine that keeps its data in `data` and reads extra rule packs from
     /// `packs`. Neither is ever taken from an analysed folder.
     pub fn new(data: PathBuf, packs: Vec<PathBuf>) -> Self {
-        Self { data, packs }
+        Self {
+            data,
+            packs,
+            tool_memory: 0,
+        }
+    }
+
+    /// The person chose how much memory each tool gets.
+    #[must_use]
+    pub fn with_tool_memory(mut self, mib: u32) -> Self {
+        self.tool_memory = mib;
+        self
     }
 
     /// An engine with the data folder the environment names.

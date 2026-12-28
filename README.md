@@ -10,7 +10,7 @@ An optional AI investigation uses Claude Code or Codex through a restricted inte
 
 - Linux, Rust stable (1.95 or newer), Cargo, and a C toolchain for bundled SQLite.
 - Rootless Podman for scanning. Module setup uses the network to download images and data.
-- For AI investigations, an installed and authenticated Claude Code or Codex CLI. Codex is the default. You can choose the provider in the RustCry console settings.
+- For AI investigations, an installed and authenticated Claude Code or Codex CLI. None is chosen for you: the console asks the first time.
 
 Build and install the `rustcry` executable from the repository root.
 
@@ -20,7 +20,9 @@ cargo install --locked --path crates/cli
 
 ## Console
 
-Run `rustcry` inside a project folder, or `rustcry console <folder>`. It has four tabs: the session, where you type commands or ask the AI; findings; coverage, which says what was and was not looked at; and a notebook. Press `?` on any tab for its keys.
+Run `rustcry` inside a project folder, or `rustcry console <folder>`. The first time, it asks for the language, the AI (or none), its model and effort, and how the tools may run; before that, nothing of the project is sent, no scanner runs and nothing is downloaded. `/setup`, `/model` and `/effort` change it later.
+
+It has four tabs: the session, where you type commands or ask the AI; findings; coverage, which says what was and was not looked at; and a notebook. Press `?` on any tab for its keys.
 
 ## First audit
 

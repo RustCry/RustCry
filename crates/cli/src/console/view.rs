@@ -6,7 +6,7 @@ use super::{
     art::Colours,
     draw::{Theme, wrap},
     keys,
-    pages::{self, Purpose, Question, overlay},
+    pages::{self, Purpose, Question, overlay, setup},
     session::{self, Tone},
     settings::{Bar, ColourChoice},
 };
@@ -176,6 +176,9 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App, terminal: Colours) {
             Some(overlay::Overlay::Settings { picked }) => {
                 overlay::draw_settings(frame, page, &app.settings, *picked, theme);
             }
+            Some(overlay::Overlay::Setup(state)) => {
+                setup::draw(frame, page, state, &app.settings, theme);
+            }
             None => {}
         }
     }
@@ -266,6 +269,8 @@ fn footer(app: &App, theme: Theme, narrow: bool) -> String {
                 "↑↓ choose · ←→ change · Esc close",
                 "↑↓ escolher · ←→ mudar · Esc fechar",
             ),
+            // The screen says its own keys.
+            Some(overlay::Overlay::Setup(_)) => String::new(),
             _ => short("↑↓ scroll · Esc close", "↑↓ deslocar · Esc fechar"),
         };
     }

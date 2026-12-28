@@ -34,6 +34,7 @@ impl App {
                         scroll.saturating_add(WHEEL)
                     };
                 }
+                Overlay::Setup(_) => {}
                 Overlay::Settings { picked } => {
                     *picked = if up {
                         picked.saturating_sub(1)
@@ -262,6 +263,9 @@ impl App {
 
     /// Keys while the help or the settings are open.
     pub(super) fn over(&mut self, key: KeyCode, control: bool) -> Action {
+        if matches!(self.overlay, Some(Overlay::Setup(_))) {
+            return self.setting_up(key, control);
+        }
         let close = key == KeyCode::Esc
             || key == KeyCode::Char('q')
             || (control && key == KeyCode::Char('c'));
@@ -298,7 +302,51 @@ impl App {
                 overlay::change(&mut self.settings, which, forward);
                 self.keep_settings();
             }
-            None => {}
+            Some(Overlay::Setup(_)) | None => {}
+        }
+        Action::Nothing
+    }
+
+    /// Opens the first screens at `step`.
+    pub fn set_up(&mut self, first: bool, step: SetupStep) -> Action {
+        self.overlay = Some(Overlay::Setup(Box::new(Setup::new(first, step))));
+        if step == SetupStep::Model {
+            return self.look(false);
+        }
+        Action::Nothing
+    }
+
+    pub(super) fn look(&mut self, rooms: bool) -> Action {
+        let what = self.t("looking", "a ver").to_owned();
+        let program = self.settings.ai_program.clone();
+        self.run(what, Job::Look { program, rooms })
+    }
+
+    fn setting_up(&mut self, key: KeyCode, control: bool) -> Action {
+        let Some(Overlay::Setup(setup)) = &mut self.overlay else {
+            return Action::Nothing;
+        };
+        let first = setup.first;
+        let next = if control && matches!(key, KeyCode::Char('c' | 'd')) {
+            if first {
+                return self.leave();
+            }
+            Next::Close
+        } else {
+            setup.key(key, &mut self.settings)
+        };
+        match next {
+            Next::Stay => {}
+            Next::Look { rooms } => return self.look(rooms),
+            Next::Close => {
+                self.overlay = None;
+                self.keep_settings();
+            }
+            Next::Finish => {
+                self.overlay = None;
+                self.settings.setup_done = true;
+                self.keep_settings();
+            }
         }
         Action::Nothing
     }

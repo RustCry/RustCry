@@ -156,6 +156,11 @@ impl Engine {
         }));
         rejected.extend(rustcry_modules::link_tools(&mut modules));
         modules.sort_by(|a, b| a.name.cmp(&b.name));
+        if self.tool_memory > 0 {
+            for module in &mut modules {
+                module.limits.memory_mib = self.tool_memory;
+            }
+        }
         Ok(Folder { modules, rejected })
     }
 
@@ -209,6 +214,12 @@ impl Engine {
             image: module.tool.image,
             passport: module.passport,
         }
+    }
+
+    /// Whether the closed rooms of the tools can be made on this computer.
+    #[must_use]
+    pub fn rooms_ready(&self) -> bool {
+        Podman::find().is_some()
     }
 
     /// Every module, and whether it is ready.

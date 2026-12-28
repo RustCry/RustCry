@@ -102,7 +102,12 @@ pub fn run(engine: &Engine, path: &Path) -> Result<ExitCode, Failure> {
     let file = settings_file();
     // A file that cannot be used is said on the screen, not a reason to stop.
     let (chosen, problem) = Settings::load(file.as_deref());
+    let first = !chosen.setup_done;
     let mut app = App::new(folder, chosen, file);
+    // Nothing is read, run or sent before these screens are gone through.
+    if first {
+        app.set_up(true, pages::setup::Step::Language);
+    }
     if let Some(problem) = problem {
         app.spare_settings = true;
         let kept = "It is kept beside it as config.toml.old if you change a setting.";

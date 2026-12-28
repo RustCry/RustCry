@@ -7,7 +7,7 @@
 //! it asks for anything else or when it does anything else.
 
 use crate::{
-    Cancel, Piece, Provider, ProviderError, Question, ToolResult, Tools, Usage,
+    Cancel, Model, Piece, Provider, ProviderError, Question, ToolResult, Tools, Usage,
     process::{
         self, MOST_TOOL_CALLS, Received, SAID_CHARS, SILENCE, TICK, failure, find, inside,
         outside_of, read_lines, room,
@@ -133,6 +133,38 @@ impl Codex {
         })
     }
 
+    /// The models the account can use. No question is put to any of them.
+    pub(crate) fn models(&self) -> Result<Vec<Model>, ProviderError> {
+        let (cancel, limit) = (Cancel::default(), Duration::from_secs(15));
+        let mut link = self.start()?;
+        link.begin(&cancel, limit)?;
+        let listed = link.call("model/list", json!({}), &cancel, limit)?;
+        let name = |value: &Value, key| {
+            value
+                .get(key)
+                .and_then(Value::as_str)
+                .map(|text| sanitize_short(text, 80))
+        };
+        let models = listed.get("data").and_then(Value::as_array);
+        Ok(models
+            .into_iter()
+            .flatten()
+            .filter(|model| model.get("hidden") != Some(&Value::Bool(true)))
+            .filter_map(|model| {
+                let efforts = model.get("supportedReasoningEfforts");
+                Some(Model {
+                    id: name(model, "model")?,
+                    efforts: efforts
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|effort| name(effort, "reasoningEffort"))
+                        .collect(),
+                })
+            })
+            .collect())
+    }
+
     /// Gives up after this long without a word from the program.
     #[must_use]
     pub fn silence(mut self, limit: Duration) -> Self {
@@ -144,20 +176,7 @@ impl Codex {
     fn open(&self, question: &Question<'_>, cancel: &Cancel) -> Result<Opened, ProviderError> {
         let mut link = self.start()?;
         let limit = self.silence.min(SETUP_SILENCE);
-        link.call(
-            "initialize",
-            json!({
-                "clientInfo": {
-                    "name": "rustcry",
-                    "title": "RustCry",
-                    "version": env!("CARGO_PKG_VERSION"),
-                },
-                "capabilities": {"experimentalApi": true},
-            }),
-            cancel,
-            limit,
-        )?;
-        link.send(&json!({"method": "initialized"}));
+        link.begin(cancel, limit)?;
         let tools: Vec<Value> = question
             .tools
             .iter()
@@ -325,6 +344,27 @@ impl Provider for Codex {
             }
             Err(error) => Err(self.failed(error)),
         }
+    }
+}
+
+impl Link {
+    /// The first words of the protocol.
+    fn begin(&mut self, cancel: &Cancel, limit: Duration) -> Result<(), ProviderError> {
+        self.call(
+            "initialize",
+            json!({
+                "clientInfo": {
+                    "name": "rustcry",
+                    "title": "RustCry",
+                    "version": env!("CARGO_PKG_VERSION"),
+                },
+                "capabilities": {"experimentalApi": true},
+            }),
+            cancel,
+            limit,
+        )?;
+        self.send(&json!({"method": "initialized"}));
+        Ok(())
     }
 }
 

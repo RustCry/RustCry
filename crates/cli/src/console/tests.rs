@@ -512,3 +512,95 @@ fn an_answer_is_shown_formatted() {
         "{shown}"
     );
 }
+
+/// A first use, on the screen of the given step and with two programs found.
+fn first_use() -> App {
+    use super::pages::setup::{Found, Step};
+    let mut app = App::new("/projects/shop".into(), Settings::default(), None);
+    app.set_up(true, Step::Language);
+    let found = Found {
+        accounts: vec![("claude".into(), Some(true)), ("codex".into(), Some(false))],
+        models: vec![rustcry_agent::Model {
+            id: "made-up-1".into(),
+            efforts: vec!["low".into(), "high".into()],
+        }],
+        rooms: Some(true),
+    };
+    app.receive(super::worker::Message::Done(Box::new(
+        super::worker::Outcome {
+            found: Some(found.clone()),
+            ..Default::default()
+        },
+    )));
+    if let Some(super::pages::overlay::Overlay::Setup(setup)) = &mut app.overlay {
+        setup.found = Some(found);
+    }
+    app
+}
+
+/// Presses Enter, and hears the end of the look it may have asked for.
+fn enter(app: &mut App) {
+    if matches!(press(app, KeyCode::Enter), Action::Start(..)) {
+        app.busy = None;
+    }
+}
+
+#[test]
+fn the_first_use_cannot_be_passed_over_and_nothing_is_read_during_it() {
+    let mut app = first_use();
+    assert!(matches!(app.next(), Action::Nothing));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('q'));
+    text(&mut app, "/check");
+    assert!(app.overlay.is_some() && !app.settings.setup_done);
+    assert!(matches!(ctrl(&mut app, 'c'), Action::Leave));
+}
+
+#[test]
+fn what_is_chosen_in_the_first_screens_is_what_is_kept() {
+    let mut app = first_use();
+    press(&mut app, KeyCode::Down);
+    enter(&mut app); // Portuguese.
+    enter(&mut app); // The first program.
+    assert_eq!(app.settings.ai_program, "claude");
+    press(&mut app, KeyCode::Right); // Its first model.
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Left); // The heaviest effort.
+    enter(&mut app);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Right); // More memory.
+    enter(&mut app);
+    enter(&mut app);
+    assert!(app.overlay.is_none() && app.settings.setup_done);
+    let kept = &app.settings;
+    assert_eq!(kept.language, Lang::Pt);
+    assert_eq!(kept.ai_model, "made-up-1");
+    assert_eq!(kept.ai_effort, "high");
+    assert!(!kept.ai_may_check);
+    assert_eq!(kept.tool_memory_mib, 1024);
+}
+
+#[test]
+fn choosing_no_ai_asks_nothing_about_models_and_nothing_can_be_sent() {
+    let mut app = first_use();
+    enter(&mut app);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Down);
+    enter(&mut app); // None.
+    enter(&mut app); // Tools.
+    enter(&mut app); // Start.
+    assert!(app.settings.setup_done && app.settings.ai_program.is_empty());
+    line(&mut app, "is there a flaw?");
+    assert!(app.ask.is_none() && app.busy.is_none());
+    assert!(screen(&mut app, 100, 20).contains("No AI is chosen"));
+}
+
+#[test]
+fn every_step_fits_a_small_screen_with_what_is_picked_in_sight() {
+    let mut app = first_use();
+    for picked in ["English", "claude", "Model", "The AI runs", "Start"] {
+        let shown = screen(&mut app, 60, 16);
+        assert!(shown.contains(picked), "{picked}: {shown}");
+        enter(&mut app);
+    }
+}

@@ -12,6 +12,7 @@ use super::{
         findings::FindingsPage,
         notebook::NotebookPage,
         overlay::{self, Overlay},
+        setup::{Found, Next, Setup, Step as SetupStep},
         uses::UsesView,
     },
     session::{Session, Tone},

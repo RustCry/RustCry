@@ -222,6 +222,32 @@ impl App {
         }
     }
 
+    /// Which model answered and what it took.
+    fn spent(&self, model: &str, used: Option<rustcry_agent::Usage>) -> String {
+        let mut line = format!("  {}", sanitize_short(model, 60));
+        if !self.settings.ai_effort.is_empty() {
+            let effort = sanitize_short(&self.settings.ai_effort, 20);
+            line.push_str(&format!(" · {} {effort}", self.t("effort", "esforço")));
+        }
+        let Some(used) = used else {
+            return line;
+        };
+        let thousands = |n: u64| format!("{}k", n.div_ceil(1000));
+        line.push_str(&format!(
+            " · {} {} · {} {}",
+            self.t("read", "leu"),
+            thousands(used.input),
+            self.t("wrote", "escreveu"),
+            thousands(used.output),
+        ));
+        if let Some((held, window)) = used.context.filter(|(_, window)| *window > 0) {
+            let part = held.saturating_mul(100) / window;
+            let words = self.t("conversation full", "conversa cheia a");
+            line.push_str(&format!(" · {words} {part}%"));
+        }
+        line
+    }
+
     /// The AI asks for a check: the person is asked, starting at "no".
     pub(super) fn approve(&mut self, why: &str, own: bool, reply: mpsc::Sender<bool>) {
         let wanted = self.listening()
@@ -317,6 +343,10 @@ impl App {
             let who = self.t("AI", "IA");
             self.session.say(Tone::Answer, who);
             self.session.say(Tone::Ai, &answer);
+            if let Some((model, used)) = &outcome.used {
+                let line = self.spent(model, *used);
+                self.session.say(Tone::Quiet, &line);
+            }
             // A long answer is read from its first line.
             self.session.reply = Some(self.session.log.len().saturating_sub(before));
             if self.tab != Tab::Session {

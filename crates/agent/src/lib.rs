@@ -30,10 +30,12 @@ use serde_json::Value;
 use std::{
     ffi::OsString,
     path::Path,
+    process::Stdio,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    time::{Duration, Instant},
 };
 
 /// An AI that RustCry can talk to. Another one is added here, with a module
@@ -52,6 +54,8 @@ pub struct Adapter {
     /// Whether the terms of the company may not allow a subscription to be used
     /// from another program.
     pub subscription_unclear: bool,
+    /// Asks the program whether it is logged in: it ends well when it is.
+    status: &'static [&'static str],
     make: Make,
 }
 
@@ -66,6 +70,7 @@ pub const ADAPTERS: [Adapter; 2] = [
         company: "OpenAI",
         variable: "RUSTCRY_CODEX",
         subscription_unclear: false,
+        status: &["login", "status"],
         make: |project, data, language, chosen, _| {
             Ok(Box::new(Codex::new(project, data, language, chosen)?))
         },
@@ -76,6 +81,7 @@ pub const ADAPTERS: [Adapter; 2] = [
         company: "Anthropic",
         variable: "RUSTCRY_CLAUDE",
         subscription_unclear: true,
+        status: &["auth", "status"],
         make: |project, data, language, chosen, bridge| {
             Ok(Box::new(Claude::new(
                 project, data, language, chosen, bridge,
@@ -83,6 +89,69 @@ pub const ADAPTERS: [Adapter; 2] = [
         },
     },
 ];
+
+/// A model the person can choose, and the efforts it takes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Model {
+    /// The name it is asked for by.
+    pub id: String,
+    /// The efforts it takes, the lightest first.
+    pub efforts: Vec<String>,
+}
+
+/// Whether `program` says it is logged in; `None` when it cannot be asked.
+/// Nothing of the project is given to it.
+pub fn logged_in(program: &str, project: &Path, data: &Path) -> Option<bool> {
+    let (data, project) = process::folders(data, project).ok()?;
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let found = process::find(
+        program.as_ref(),
+        &path,
+        &project,
+        adapter(program).program,
+        adapter(program).variable,
+    )
+    .ok()?;
+    let room = process::room(&data).ok()?;
+    let mut child = std::process::Command::new(found)
+        .args(adapter(program).status)
+        .current_dir(room)
+        .env("PATH", process::outside_of(&path, &project))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let until = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < until {
+        if let Some(status) = child.try_wait().ok()? {
+            return Some(status.success());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Already gone is as good as stopped.
+    let _ = child.kill();
+    let _ = child.wait();
+    None
+}
+
+/// The models `program` offers. Codex is asked; Claude Code has no list, so
+/// these are the names it documents.
+pub fn models(program: &str, project: &Path, data: &Path) -> Vec<Model> {
+    if adapter(program).program == "claude" {
+        let efforts = ["low", "medium", "high", "xhigh", "max"].map(str::to_owned);
+        return ["opus", "sonnet", "haiku", "fable"]
+            .into_iter()
+            .map(|id| Model {
+                id: id.to_owned(),
+                efforts: efforts.to_vec(),
+            })
+            .collect();
+    }
+    Codex::with_program(program, project, data, Language::English)
+        .and_then(|codex| codex.models())
+        .unwrap_or_default()
+}
 
 /// The AI whose program is `program`.
 pub fn adapter(program: &str) -> &'static Adapter {

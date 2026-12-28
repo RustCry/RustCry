@@ -4,6 +4,7 @@ pub mod coverage;
 pub mod findings;
 pub mod notebook;
 pub mod overlay;
+pub mod setup;
 pub mod uses;
 
 use super::{
