@@ -1,0 +1,209 @@
+# Looks for risky patterns in code with a few rules of our own.
+name = "opengrep"
+version = 1
+# The program it downloads is built for this kind of machine only.
+architectures = ["x86_64"]
+capability = "patterns"
+label = "Risky patterns in code"
+scope = "a few rules of our own, for some languages only"
+partial = true
+keep_messages = true
+title_from_message = true
+
+[passport]
+license = "LGPL-2.1"
+publisher = "https://github.com/opengrep/opengrep"
+tool_version = "2.2.0"
+reads = "the source files in the copy"
+downloads_from = ["docker.io", "github.com"]
+checked = "2026-12-25"
+
+[explain]
+what = "A way of writing code that often leads to a flaw."
+why = "It is a sign, not a proof: it depends on where the data comes from."
+fix = "Follow the message of the result, and never build commands or code from data that others can choose."
+confirm = "Read the code, then run the check again."
+
+[tool]
+image = "docker.io/library/debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
+args = [
+    "/data/opengrep", "scan",
+    "--config", "/module/rules.yml",
+    "--sarif", "--quiet",
+    # As many workers as the room has processors, whatever the machine has.
+    "--jobs=2",
+    # Nothing in the project may hide code from the check.
+    "--disable-nosem", "--no-git-ignore", "--x-ignore-semgrepignore-files",
+    "--no-rewrite-rule-ids", "--max-target-bytes=5MiB", "--timeout=30",
+    "/work",
+]
+# The program unpacks itself before running.
+tmp_mib = 512
+tmp_exec = true
+
+[install]
+image = "docker.io/library/alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"
+args = [
+    "sh", "-c",
+    "wget -q -O /data/opengrep.new https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86 && echo 'c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74  /data/opengrep.new' | sha256sum -c && chmod 0555 /data/opengrep.new && mv -f /data/opengrep.new /data/opengrep",
+]
+memory_mib = 512
+timeout_seconds = 900
+
+[input]
+markers = ["nosem", "noopengrep"]
+# Matches --max-target-bytes, so that what is skipped is counted.
+max_file_mib = 5
+
+[limits]
+memory_mib = 2048
+timeout_seconds = 900
+# It starts a thread to time each file; with fewer, some files were lost.
+processes = 2048
+
+[files]
+"rules.yml" = '''
+rules:
+  # One rule for each language: a shared one matched in some and was silent in others.
+  - id: python-code-built-from-data
+    languages: [python]
+    severity: ERROR
+    message: Text is run as code; if any of it comes from a user, they control the program.
+    patterns:
+      - pattern: eval($CODE)
+      - pattern-not: eval("...")
+
+  # One rule for each language: a shared one matched in some and was silent in others.
+  - id: javascript-code-built-from-data
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Text is run as code; if any of it comes from a user, they control the program.
+    patterns:
+      - pattern: eval($CODE)
+      - pattern-not: eval("...")
+
+  # One rule for each language: a shared one matched in some and was silent in others.
+  - id: php-code-built-from-data
+    languages: [php]
+    severity: ERROR
+    message: Text is run as code; if any of it comes from a user, they control the program.
+    patterns:
+      - pattern: eval($CODE);
+      - pattern-not: eval("...");
+
+  # One rule for each language: a shared one matched in some and was silent in others.
+  - id: ruby-code-built-from-data
+    languages: [ruby]
+    severity: ERROR
+    message: Text is run as code; if any of it comes from a user, they control the program.
+    patterns:
+      - pattern: eval($CODE)
+      - pattern-not: eval("...")
+
+  - id: python-shell-command
+    languages: [python]
+    severity: ERROR
+    message: A command is run through the shell with text built at run time.
+    patterns:
+      - pattern-either:
+          - pattern: os.system($CMD)
+          - pattern: os.popen($CMD)
+          - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...")
+      - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+
+  - id: javascript-shell-command
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A command is run through the shell with text built at run time.
+    patterns:
+      - pattern-either:
+          - pattern: exec(<... "..." + $X ...>, ...)
+          - pattern: exec(`...${$X}...`, ...)
+          - pattern: execSync(<... "..." + $X ...>, ...)
+          - pattern: execSync(`...${$X}...`, ...)
+          - pattern: $CP.exec(<... "..." + $X ...>, ...)
+          - pattern: $CP.exec(`...${$X}...`, ...)
+          - pattern: $CP.execSync(<... "..." + $X ...>, ...)
+          - pattern: $CP.execSync(`...${$X}...`, ...)
+      - pattern-not: exec("..." + "...", ...)
+      # A regular expression has an `exec` of its own.
+      - pattern-not: /.../.exec(...)
+      - pattern-not: execSync("..." + "...", ...)
+      - pattern-not: $CP.exec("..." + "...", ...)
+      - pattern-not: $CP.execSync("..." + "...", ...)
+
+  - id: php-shell-command
+    languages: [php]
+    severity: ERROR
+    message: A command is run through the shell with text built at run time.
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD, ...)
+          - pattern: exec($CMD, ...)
+          - pattern: shell_exec($CMD)
+          - pattern: passthru($CMD, ...)
+      - pattern-not: system("...", ...)
+      - pattern-not: exec("...", ...)
+      - pattern-not: shell_exec("...")
+
+  - id: python-sql-built-by-hand
+    languages: [python]
+    severity: ERROR
+    message: A database query is built by joining text; pass the values separately instead.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute(<... "..." + $X ...>, ...)
+          - pattern: $DB.execute("..." % $X, ...)
+          - pattern: $DB.execute(f"...{$X}...", ...)
+          - pattern: $DB.execute("...".format(...), ...)
+      - pattern-not: $DB.execute("..." + "...", ...)
+
+  - id: javascript-sql-built-by-hand
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A database query is built by joining text; pass the values separately instead.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query(<... "..." + $X ...>, ...)
+          - pattern: $DB.query(`...${$X}...`, ...)
+          - pattern: $DB.execute(<... "..." + $X ...>, ...)
+          - pattern: $DB.execute(`...${$X}...`, ...)
+      - pattern-not: $DB.query("..." + "...", ...)
+      - pattern-not: $DB.execute("..." + "...", ...)
+
+  - id: php-sql-built-by-hand
+    languages: [php]
+    severity: ERROR
+    message: A database query is built by joining text; use a prepared statement instead.
+    pattern-either:
+      - pattern: $DB->query("..." . $X)
+      - pattern: mysqli_query($DB, "..." . $X)
+
+  - id: python-certificate-not-checked
+    languages: [python]
+    severity: WARNING
+    message: The server's certificate is not checked, so the connection can be intercepted.
+    patterns:
+      - pattern: $LIB.$F(..., verify=False, ...)
+      - pattern-not: jwt.$F(..., verify=False, ...)
+
+  - id: python-signature-not-checked
+    languages: [python]
+    severity: WARNING
+    message: The token's signature is not checked, so anyone can write one.
+    pattern: jwt.decode(..., verify=False, ...)
+
+  - id: javascript-certificate-not-checked
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: The server's certificate is not checked, so the connection can be intercepted.
+    pattern: "{rejectUnauthorized: false}"
+
+  - id: go-certificate-not-checked
+    languages: [go]
+    severity: WARNING
+    message: The server's certificate is not checked, so the connection can be intercepted.
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+'''
