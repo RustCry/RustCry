@@ -152,7 +152,10 @@ pub fn stage(
             .unwrap_or(u64::MAX)
             .min(walk::Limits::default().max_file_bytes);
         if entry.status != Status::Read {
-            staged.leave_out("not read when the folder was listed");
+            staged.leave_out(match entry.zone {
+                Some(_) => "in folders of libraries or tools, which are not looked into",
+                None => "not read when the folder was listed",
+            });
             continue;
         }
         if entry.size > limit {

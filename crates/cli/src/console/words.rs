@@ -245,6 +245,10 @@ const PORTUGUESE: &[(&str, &str)] = &[
         "alguns ficheiros só foram listados",
     ),
     (
+        "in folders of libraries or tools, which are not looked into",
+        "em pastas de bibliotecas ou de ferramentas, que não são vistas por dentro",
+    ),
+    (
         "not read when the folder was listed",
         "não lido ao listar a pasta",
     ),
